@@ -604,9 +604,12 @@ export default function SorenApp() {
   }, []);
 
   // ---- mood theme engine ----
-  const aiMood = useMemo(() => detectMoodFree(data.msgs.map((m) => m.text)), [data.msgs]);
+  const safeMsgs = useMemo(() => (Array.isArray(data.msgs) ? data.msgs : []), [data.msgs]);
+  const aiMood = useMemo(() => detectMoodFree(safeMsgs.map((m) => m.text)), [safeMsgs]);
   const manualMood = (me?.manualMood as MoodKey) || "loving";
   const blended = useMemo(() => blendThemes(manualMood, aiMood.mood), [manualMood, aiMood.mood]);
+  const hlubiaToday = useMemo(() => gregorianToHlubia(new Date()), []);
+  const insights = useMemo(() => relationshipInsights(safeMsgs.map((m) => ({ from: m.from, text: m.text }))), [safeMsgs]);
 
   const doRegister = async () => {
     setAuthErr("");
@@ -886,8 +889,6 @@ export default function SorenApp() {
     if (spaceMode === "all") return true;
     return t.group === spaceMode;
   });
-  const hlubiaToday = useMemo(() => gregorianToHlubia(new Date()), []);
-  const insights = useMemo(() => relationshipInsights(data.msgs.map((m) => ({ from: m.from, text: m.text }))), [data.msgs]);
 
   return (
     <div className="min-h-screen overflow-x-hidden">
