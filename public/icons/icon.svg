@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#241d4a" />
+      <stop offset="50%" stop-color="#4a2455" />
+      <stop offset="100%" stop-color="#e11d48" />
+    </linearGradient>
+    <linearGradient id="heartGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fda4af" />
+      <stop offset="50%" stop-color="#fb7185" />
+      <stop offset="100%" stop-color="#f43f5e" />
+    </linearGradient>
+    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="16" result="blur" />
+      <feComposite in="SourceGraphic" in2="blur" operator="over" />
+    </filter>
+  </defs>
+  <!-- Background Rounded Rect -->
+  <rect width="512" height="512" rx="128" fill="url(#bg)" />
+  
+  <!-- Outer Glow Ring -->
+  <circle cx="256" cy="256" r="190" stroke="rgba(255,255,255,0.15)" stroke-width="2" fill="none" />
+  <circle cx="256" cy="256" r="150" stroke="rgba(251,113,133,0.3)" stroke-width="3" stroke-dasharray="12 12" fill="none" />
+  
+  <!-- Interlocking Hearts for Two -->
+  <g filter="url(#glow)">
+    <path d="M220 170 C180 130 110 145 95 205 C75 285 220 375 220 375 C220 375 180 290 185 240 C190 190 220 170 220 170 Z" fill="url(#heartGrad)" opacity="0.8" />
+    <path d="M292 170 C332 130 402 145 417 205 C437 285 292 375 292 375 C292 375 332 290 327 240 C322 190 292 170 292 170 Z" fill="url(#heartGrad)" opacity="0.8" />
+    <path d="M256 195 C230 155 170 165 155 215 C135 285 256 365 256 365 C256 365 377 285 357 215 C342 165 282 155 256 195 Z" fill="url(#heartGrad)" />
+  </g>
+  
+  <!-- Star Twinkles -->
+  <polygon points="256,120 262,136 278,142 262,148 256,164 250,148 234,142 250,136" fill="#fff" opacity="0.9" />
+  <polygon points="380,210 384,222 396,226 384,230 380,242 376,230 364,226 376,222" fill="#fed7aa" opacity="0.8" />
+  <polygon points="132,230 136,242 148,246 136,250 132,262 128,250 116,246 128,242" fill="#fbcfe8" opacity="0.8" />
+</svg>

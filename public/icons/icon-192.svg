@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="192" height="192">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#241d4a" />
+      <stop offset="50%" stop-color="#4a2455" />
+      <stop offset="100%" stop-color="#e11d48" />
+    </linearGradient>
+    <linearGradient id="heartGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fda4af" />
+      <stop offset="50%" stop-color="#fb7185" />
+      <stop offset="100%" stop-color="#f43f5e" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="128" fill="url(#bg)" />
+  <circle cx="256" cy="256" r="190" stroke="rgba(255,255,255,0.15)" stroke-width="2" fill="none" />
+  <path d="M256 195 C230 155 170 165 155 215 C135 285 256 365 256 365 C256 365 377 285 357 215 C342 165 282 155 256 195 Z" fill="url(#heartGrad)" />
+  <polygon points="256,120 262,136 278,142 262,148 256,164 250,148 234,142 250,136" fill="#fff" opacity="0.9" />
+</svg>
