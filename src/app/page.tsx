@@ -1,8 +1,9 @@
 "use client";
-import { useEffect, useMemo, useRef, useState, type ComponentType } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
+import dynamic from "next/dynamic";
 import {
   AlertCircle, BadgeCheck, BarChart3, Bell, BookOpen, Calendar as CalendarIcon, CheckSquare, Compass, CreditCard, Crown,
-  Flame, Frown, Heart, HeartHandshake, HeartPulse, Image as ImageIcon, Leaf, Link2, Lock, MapPin, MessageSquare,
+  Download, Flame, Frown, Heart, HeartHandshake, HeartPulse, Image as ImageIcon, Layers, LayoutGrid, Leaf, Link2, Lock, MapPin, MessageSquare,
   Palette, Pencil, Scale, Send, ShoppingBag, Skull, Sliders, Smile, Sparkles, Users, Zap,
 } from "lucide-react";
 import {
@@ -31,11 +32,9 @@ import {
 } from "@/lib/store";
 import { firebaseReady } from "@/lib/firebase";
 import { encodeEmail } from "@/lib/firebase-client";
-import SorenScene from "@/components/Scene";
+import HlubiaScene from "@/components/Scene";
 import { LegalModals, CookieConsentBanner } from "@/components/LegalModals";
 import MedicalSection from "@/components/MedicalSection";
-import ModernCalendar from "@/components/ModernCalendar";
-import PlacesMap from "@/components/PlacesMap";
 import Entrance3D from "@/components/Entrance3D";
 import BackgroundSelector from "@/components/BackgroundSelector";
 import CoupleGames from "@/components/CoupleGames";
@@ -48,6 +47,46 @@ import AdultVault from "@/components/AdultVault";
 import HlubiaCalendar from "@/components/HlubiaCalendar";
 import MemoryDropCard from "@/components/MemoryDropCard";
 import WealthGoalTracker from "@/components/WealthGoalTracker";
+
+function ModuleSkeleton({ label }: { label: string }) {
+  return (
+    <div className="min-h-[420px] rounded-[20px] bg-[#171233]/75 border border-white/[0.08] p-5 flex flex-col justify-between">
+      <div className="space-y-3">
+        <div className="flex items-center justify-between">
+          <div className="h-5 w-40 rounded-lg bg-white/[0.06]" />
+          <div className="h-6 w-20 rounded-full bg-[#3A2148]/70" />
+        </div>
+        <div className="text-[11px] uppercase tracking-[0.18em] text-[#F3D7A1]/55">{label}</div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
+          <div className="h-24 rounded-xl bg-white/[0.04] border border-white/[0.05]" />
+          <div className="h-24 rounded-xl bg-white/[0.04] border border-white/[0.05]" />
+          <div className="h-24 rounded-xl bg-white/[0.04] border border-white/[0.05]" />
+        </div>
+      </div>
+      <div className="h-36 rounded-2xl bg-[#0A0714]/45 border border-white/[0.05]" />
+    </div>
+  );
+}
+
+const HluuDairyApp = dynamic(() => import("@/components/hluu-dairy/HluuDairyApp"), {
+  ssr: false,
+  loading: () => <ModuleSkeleton label="Loading Hluu Dairy" />,
+});
+
+const HluLoader = dynamic(() => import("@/components/hluloader/HluLoader"), {
+  ssr: false,
+  loading: () => <ModuleSkeleton label="Loading HluLoader" />,
+});
+
+const PlacesMap = dynamic(() => import("@/components/PlacesMap"), {
+  ssr: false,
+  loading: () => <ModuleSkeleton label="Loading Map" />,
+});
+
+const ModernCalendar = dynamic(() => import("@/components/ModernCalendar"), {
+  ssr: false,
+  loading: () => <ModuleSkeleton label="Loading Time-Grid Calendar" />,
+});
 import {
   CELLS_PER_MONTH, EventItem, EventCategory, Recurrence, CATEGORIES, catMeta,
   occursOn, eventsOnDay, upcoming, toICS, parseICS,
@@ -111,11 +150,13 @@ function TopNav({
 
 type Tab =
   | "chat"
+  | "places"
+  | "hluu_dairy"
+  | "hluloader"
   | "scrapbook"
   | "finances"
   | "groceries"
   | "games"
-  | "places"
   | "calendar"
   | "todo"
   | "medical"
@@ -130,21 +171,31 @@ type Tab =
   | "admin"
   | "couple";
 
-const TABS: { k: Tab; label: string; group: "spark" | "life" | "more"; icon: ComponentType<{ className?: string; strokeWidth?: number }> }[] = [
-  // Hlubia Spark (Emotional connection & memories)
-  { k: "chat", label: "Chat", group: "spark", icon: MessageSquare },
+type TabDef = {
+  k: Tab;
+  label: string;
+  group: "core" | "spark" | "life" | "more";
+  icon: ComponentType<{ className?: string; strokeWidth?: number }>;
+};
+
+const TABS: TabDef[] = [
+  // Core 4 primary destinations (+ More launcher sheet)
+  { k: "chat", label: "Chat", group: "core", icon: MessageSquare },
+  { k: "places", label: "Map", group: "core", icon: MapPin },
+  { k: "hluu_dairy", label: "Hluu Dairy", group: "core", icon: Layers },
+  { k: "hluloader", label: "HluLoader", group: "core", icon: Download },
+  // Spark & Memories
   { k: "games", label: "Spark", group: "spark", icon: Zap },
   { k: "scrapbook", label: "Memory Wall", group: "spark", icon: ImageIcon },
   { k: "diary", label: "Diary", group: "spark", icon: BookOpen },
   { k: "mood", label: "Mood", group: "spark", icon: Heart },
-  // Hlubia Life (Everyday organization & money)
+  // Life OS
   { k: "calendar", label: "13-Mo Calendar", group: "life", icon: CalendarIcon },
   { k: "todo", label: "Tasks", group: "life", icon: CheckSquare },
   { k: "finances", label: "Money & Goals", group: "life", icon: CreditCard },
   { k: "groceries", label: "Groceries", group: "life", icon: ShoppingBag },
-  { k: "places", label: "Travel", group: "life", icon: MapPin },
   { k: "medical", label: "Health Vault", group: "life", icon: HeartPulse },
-  // Extra tools
+  // Space & Extras
   { k: "numero", label: "Numerology", group: "more", icon: Sliders },
   { k: "ai", label: "Insights", group: "more", icon: Sparkles },
   { k: "vault", label: "Private Vault", group: "more", icon: Lock },
@@ -153,6 +204,19 @@ const TABS: { k: Tab; label: string; group: "spark" | "life" | "more"; icon: Com
   { k: "couple", label: "Invite / Link", group: "more", icon: Users },
   { k: "pay", label: "Profile & Plan", group: "more", icon: CreditCard },
   { k: "admin", label: "Admin", group: "more", icon: Crown },
+];
+
+const CORE_TABS: { k: Tab; label: string; icon: ComponentType<{ className?: string; strokeWidth?: number }> }[] = [
+  { k: "chat", label: "Chat", icon: MessageSquare },
+  { k: "places", label: "Map", icon: MapPin },
+  { k: "hluu_dairy", label: "Hluu Dairy", icon: Layers },
+  { k: "hluloader", label: "HluLoader", icon: Download },
+];
+
+const LAUNCHER_SECTIONS: { title: string; keys: Tab[] }[] = [
+  { title: "Spark & Memories", keys: ["games", "scrapbook", "diary", "mood"] },
+  { title: "Life OS", keys: ["calendar", "todo", "finances", "groceries", "medical"] },
+  { title: "Space & Extras", keys: ["numero", "ai", "vault", "links", "social", "couple", "pay", "admin"] },
 ];
 
 function fbErr(e: unknown): string {
@@ -165,6 +229,16 @@ function fbErr(e: unknown): string {
   return "Something went wrong. Retry.";
 }
 
+async function wipeCoupleData(code: string): Promise<void> {
+  await saveCouple(code, {
+    msgs: [], todos: [], diary: [], links: [], moods: {},
+    events: [], medications: [], medicalRecords: [], healthProfiles: {}, calendarTasks: [],
+    places: [], milestones: [], questions: {}, expenses: [], shoppingList: [],
+    memories: [], vibeSync: {}, streak: undefined, importantDocs: [],
+    updatedAt: Date.now(),
+  });
+}
+
 function getTimeGreeting(): string {
   const h = new Date().getHours();
   if (h < 5) return "Sweet dreams";
@@ -174,51 +248,93 @@ function getTimeGreeting(): string {
   return "Good night";
 }
 
-export default function SorenApp() {
+export default function HlubiaApp() {
   const [me, setMe] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState<boolean>(() => typeof window !== "undefined" && Boolean(session()));
   const [tab, setTab] = useState<Tab>("chat");
   const [data, setData] = useState<CoupleData>({ msgs: [], todos: [], diary: [], links: [], moods: {}, updatedAt: 0 });
   const [, setTick] = useState(0);
 
   // auth form
   const [mode, setMode] = useState<"login" | "register">("register");
-  const [spaceMode, setSpaceMode] = useState<"spark" | "life" | "all">("spark");
+  const [spaceMode, setSpaceMode] = useState<"core" | "spark" | "life" | "all">("core");
   const [relationshipMode, setRelationshipMode] = useState<"partner" | "bestie">("partner");
   const [isDemoMode, setIsDemoMode] = useState(false);
   const [isMemoryDropOpen, setIsMemoryDropOpen] = useState(false);
-  const [isMobileMoreOpen, setIsMobileMoreOpen] = useState(false);
-  const [invitedFrom, setInvitedFrom] = useState<string | null>(null);
-  const [f, setF] = useState({ name: "", email: "", pass: "", birthday: "2000-01-01", realBirthday: "2000-01-01", region: "Nepal", language: "Nepali-English", gender: "male" as "male" | "female", codeOpt: "create" as "create" | "paste", code: "" });
+  const [isMoreOpen, setIsMoreOpen] = useState(false);
+  const [invitedFrom, setInvitedFrom] = useState<string | null>(() => {
+    if (typeof window === "undefined") return null;
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const joinCode = params.get("join") || sessionStorage.getItem("hlubia_pending_join");
+      const fromName = params.get("from") || sessionStorage.getItem("hlubia_pending_from");
+      return joinCode ? (fromName || "Your person") : null;
+    } catch {
+      return null;
+    }
+  });
+  const [f, setF] = useState(() => {
+    const base = { name: "", email: "", pass: "", birthday: "2000-01-01", realBirthday: "2000-01-01", region: "Nepal", language: "Nepali-English", gender: "male" as "male" | "female", codeOpt: "create" as "create" | "paste", code: "" };
+    if (typeof window === "undefined") return base;
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const joinCode = params.get("join") || sessionStorage.getItem("hlubia_pending_join");
+      if (joinCode) {
+        return { ...base, codeOpt: "paste" as const, code: joinCode.trim().toUpperCase() };
+      }
+    } catch {}
+    return base;
+  });
   const [authErr, setAuthErr] = useState("");
   const [busy, setBusy] = useState(false);
   const [ageConsent, setAgeConsent] = useState(false);
   const [activeLegalModal, setActiveLegalModal] = useState<"privacy" | "terms" | "refund" | "cookie" | "deletion" | null>(null);
   const [calendarSubMode, setCalendarSubMode] = useState<"hlubia13" | "interactive" | "lunar13">("hlubia13");
   const [toastMsg, setToastMsg] = useState("");
-  const [showEntrance, setShowEntrance] = useState<boolean>(true);
-  const [currentTheme, setCurrentTheme] = useState<string>("starlight");
+  const [showEntrance, setShowEntrance] = useState<boolean>(() => {
+    if (typeof window === "undefined") return true;
+    try {
+      return sessionStorage.getItem("hlubia_entered_v1") !== "1";
+    } catch {
+      return true;
+    }
+  });
+  const [currentTheme, setCurrentTheme] = useState<string>(() => {
+    if (typeof window === "undefined") return "starlight";
+    try {
+      return localStorage.getItem("hlubia_theme_v1") || localStorage.getItem("soren_theme_v1") || "starlight";
+    } catch {
+      return "starlight";
+    }
+  });
   const [isThemeSelectorOpen, setIsThemeSelectorOpen] = useState<boolean>(false);
+  const stageRef = useRef<HTMLDivElement>(null);
+
+  const persist = useCallback(async (d: CoupleData) => {
+    setData({ ...d });
+    if (!isDemoMode && me?.coupleCode) await saveCouple(me.coupleCode, d);
+  }, [isDemoMode, me]);
 
   useEffect(() => {
     try {
-      const savedTheme = localStorage.getItem("hlubia_theme_v1") || localStorage.getItem("soren_theme_v1");
-      if (savedTheme) setCurrentTheme(savedTheme);
-      const entered = sessionStorage.getItem("hlubia_entered_v1");
-      if (entered === "1") setShowEntrance(false);
-
       const params = new URLSearchParams(window.location.search);
       const joinCode = params.get("join") || sessionStorage.getItem("hlubia_pending_join");
       const fromName = params.get("from") || sessionStorage.getItem("hlubia_pending_from");
       if (joinCode) {
         sessionStorage.setItem("hlubia_pending_join", joinCode.trim().toUpperCase());
         if (fromName) sessionStorage.setItem("hlubia_pending_from", fromName);
-        setInvitedFrom(fromName || "Your person");
-        setF((prev) => ({ ...prev, codeOpt: "paste", code: joinCode.trim().toUpperCase() }));
-        setMode("register");
       }
     } catch {}
   }, []);
+
+  useEffect(() => {
+    if (!isMoreOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setIsMoreOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isMoreOpen]);
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
@@ -254,7 +370,8 @@ export default function SorenApp() {
   };
 
   const handleShareInvite = async (u: User) => {
-    const url = `https://soren-alpha.vercel.app/?join=${encodeURIComponent(u.coupleCode)}&from=${encodeURIComponent(u.name)}`;
+    const origin = typeof window !== "undefined" ? window.location.origin : "https://hlubia.app";
+    const url = `${origin}/?join=${encodeURIComponent(u.coupleCode)}&from=${encodeURIComponent(u.name)}`;
     try {
       if (navigator.share) {
         await navigator.share({ title: `${u.name} invited you to Hlubia`, text: "Join my private space on Hlubia.", url });
@@ -496,23 +613,13 @@ export default function SorenApp() {
 
   const handleDataDeletion = async () => {
     if (!me) return;
-    const code = me.coupleCode;
-    await saveCouple(code, {
-      msgs: [], todos: [], diary: [], links: [], moods: {},
-      events: [], medications: [], medicalRecords: [], healthProfiles: {}, calendarTasks: [],
-      places: [], milestones: [], questions: {}, expenses: [], shoppingList: [],
-      memories: [], vibeSync: {}, streak: undefined, importantDocs: [],
-      updatedAt: Date.now(),
-    });
+    await wipeCoupleData(me.coupleCode);
     await doLogout();
     alert("All account data, couple messages, finances, memories, medical records, and calendar items have been completely deleted.");
   };
 
   useEffect(() => {
     const s = session();
-    if (!s) {
-      setLoading(false);
-    }
     try {
       setupFirebaseListeners(null);
     } catch {
@@ -538,7 +645,7 @@ export default function SorenApp() {
         setLoading(false);
       });
     } catch {
-      setLoading(false);
+      queueMicrotask(() => setLoading(false));
     }
     // fallback resume while auth restores
     if (s) {
@@ -582,26 +689,52 @@ export default function SorenApp() {
       lastActiveDate: today,
       longestStreak: nextLongest,
     };
-    persist({ ...data, streak: nextStreak });
+    const timer = window.setTimeout(() => {
+      void persist({ ...data, streak: nextStreak });
+    }, 0);
+    return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [me?.coupleCode, data.updatedAt]);
 
-  // 3D tilt: glass panels lean toward the cursor (skipped for reduced-motion users;
-  // phones get the gyroscope parallax in Scene instead)
+  // 60fps active-stage tilt: rAF-gated, zero querySelectorAll, honors prefers-reduced-motion
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const onMove = (e: MouseEvent) => {
-      document.querySelectorAll<HTMLElement>(".tilt").forEach((el) => {
-        const r = el.getBoundingClientRect();
-        const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
-        const rx = inside ? ((e.clientY - r.top) / r.height - 0.5) * 6 : 0;
-        const ry = inside ? (0.5 - (e.clientX - r.left) / r.width) * 6 : 0;
-        el.style.transform = inside ? `perspective(900px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)` : "";
+    let rafId = 0;
+    const el = stageRef.current;
+    if (!el) return;
+
+    const onMove = (e: PointerEvent) => {
+      if (e.pointerType === "touch") return;
+      if (rafId) return;
+      const cx = e.clientX;
+      const cy = e.clientY;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        const target = stageRef.current;
+        if (!target) return;
+        const r = target.getBoundingClientRect();
+        const rx = ((cy - r.top) / r.height - 0.5) * 2.5;
+        const ry = (0.5 - (cx - r.left) / r.width) * 2.5;
+        target.style.transform = `perspective(1200px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
       });
     };
-    window.addEventListener("mousemove", onMove, { passive: true });
-    return () => window.removeEventListener("mousemove", onMove);
-  }, []);
+
+    const onLeave = () => {
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      if (stageRef.current) stageRef.current.style.transform = "";
+    };
+
+    el.addEventListener("pointermove", onMove, { passive: true });
+    el.addEventListener("pointerleave", onLeave, { passive: true });
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      el.removeEventListener("pointermove", onMove);
+      el.removeEventListener("pointerleave", onLeave);
+    };
+  }, [me, tab]);
 
   // ---- mood theme engine ----
   const safeMsgs = useMemo(() => (Array.isArray(data.msgs) ? data.msgs : []), [data.msgs]);
@@ -721,7 +854,7 @@ export default function SorenApp() {
             invitedFrom={invitedFrom}
           />
         )}
-        <SorenScene mood={MOOD_THEMES.loving.primary} themeId={currentTheme} variant="room" />
+        <HlubiaScene mood={MOOD_THEMES.loving.primary} themeId={currentTheme} variant="room" />
         <TopNav onOpenEntrance={() => setShowEntrance(true)} />
 
         <div className="relative glass anim-rise w-full max-w-md rounded-[26px] px-7 py-8 mt-16">
@@ -883,12 +1016,12 @@ export default function SorenApp() {
   const locked = isDemoMode ? false : !canUseApp(me);
   const refresh = async () => { if (isDemoMode) return; const u = await getUser(me.email); if (u) setMe(u); setData({ ...coupleData(me.coupleCode) }); };
   const refreshVoid = () => { void refresh(); };
-  const persist = async (d: CoupleData) => { setData({ ...d }); if (!isDemoMode) await saveCouple(me.coupleCode, d); };
   const visibleTabs = TABS.filter((t) => {
     if (t.k === "admin" && !isVipOrCreator(me.email)) return false;
     if (spaceMode === "all") return true;
     return t.group === spaceMode;
   });
+  const isMoreTabActive = !CORE_TABS.some((c) => c.k === tab);
 
   return (
     <div className="min-h-screen overflow-x-hidden">
@@ -904,32 +1037,32 @@ export default function SorenApp() {
         isOpen={isThemeSelectorOpen}
         onClose={() => setIsThemeSelectorOpen(false)}
       />
-      <SorenScene
+      <HlubiaScene
         mood={MOOD_THEMES[aiMood.mood].primary}
         themeId={currentTheme}
         variant={tab === "places" ? "balcony" : "room"}
       />
       <div className="relative">
-      <header className="sticky top-0 z-20 px-3 py-3">
-        <div className="max-w-5xl mx-auto pillnav px-4 py-2.5 flex items-center justify-between gap-3">
+      <header className="sticky top-0 z-20 px-3 py-2.5 shrink-0">
+        <div className="max-w-5xl mx-auto pillnav hd-chrome px-4 flex items-center justify-between gap-3 whitespace-nowrap overflow-hidden">
           <button
             onClick={() => setTab("chat")}
-            className="flex items-center gap-2 tracking-wide text-lg text-[#F3D7A1] hover:opacity-90 transition cursor-pointer"
+            className="flex items-center gap-2 tracking-wide text-lg text-[#F3D7A1] hover:opacity-90 transition cursor-pointer shrink-0"
             title="Home"
           >
             <Heart className="w-4 h-4 text-[#E7A0B6]" strokeWidth={1.6} />
             <span className="font-serif font-medium">{APP_NAME}</span>
           </button>
-          <div className="text-[11px] text-[#F6EFE6]/55 hidden md:flex items-center gap-2 truncate">
+          <div className="text-[11px] text-[#F6EFE6]/55 hidden md:flex items-center gap-2 truncate min-w-0">
             <span>{hlubiaToday.monthName} {hlubiaToday.day}</span>
             <span>·</span>
-            <span>{me.name} &amp; {me.partnerEmail ? me.partnerEmail.split("@")[0] : "waiting"}</span>
+            <span className="truncate">{me.name} &amp; {me.partnerEmail ? me.partnerEmail.split("@")[0] : "waiting"}</span>
             <span className="text-[#E7A0B6]/80 font-mono text-[10px]">{me.coupleCode}</span>
           </div>
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex items-center gap-2 shrink-0">
             {data.streak && data.streak.count > 0 && (
               <div
-                className="px-2.5 py-1 rounded-full bg-[#3A2148]/70 border border-white/[0.08] text-[#F3D7A1] text-xs font-medium flex items-center gap-1"
+                className="px-2.5 py-1 rounded-full bg-[#3A2148]/70 border border-white/[0.08] text-[#F3D7A1] text-xs font-medium flex items-center gap-1 hd-tnum"
                 title={`${data.streak.count} consecutive days`}
               >
                 <Flame className="w-3 h-3 text-[#E7A0B6]" strokeWidth={1.5} />
@@ -943,6 +1076,13 @@ export default function SorenApp() {
             >
               <ImageIcon className="w-3 h-3" strokeWidth={1.8} />
               <span className="hidden sm:inline">Memory Drop</span>
+            </button>
+            <button
+              onClick={() => setIsThemeSelectorOpen(true)}
+              className="hidden sm:flex text-[11px] px-2.5 py-1 rounded-full bg-white/[0.05] hover:bg-[#3A2148]/70 border border-white/[0.08] text-[#F6EFE6]/75 items-center gap-1 transition cursor-pointer"
+              title="Scene Theme"
+            >
+              <Palette className="w-3 h-3 text-[#E7A0B6]" strokeWidth={1.5} />
             </button>
             <button
               onClick={() => setShowEntrance(true)}
@@ -1007,19 +1147,20 @@ export default function SorenApp() {
           onSendLovePulse={handleSendLovePing}
         />
 
-        {/* Two-Mode Focus Switcher: Hlubia Spark (Emotional) vs Hlubia Life (Practical) */}
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
-          <div className="inline-flex p-1 rounded-full bg-[#171233]/80 border border-white/[0.08]">
+        {/* Sleek Single-Row Mode Pills & Minimal Desktop Launcher Rail */}
+        <div className="hidden sm:flex items-center justify-between gap-2 mb-2.5 overflow-x-auto no-scrollbar">
+          <div className="inline-flex p-1 rounded-full bg-[#171233]/80 border border-white/[0.08] shrink-0">
             {([
-              { id: "spark", label: "Spark · Memories" },
-              { id: "life", label: "Life · Everyday" },
-              { id: "all", label: "All Tools" },
+              { id: "core", label: "Core" },
+              { id: "spark", label: "Spark" },
+              { id: "life", label: "Life" },
+              { id: "all", label: "All" },
             ] as const).map((g) => (
               <button
                 key={g.id}
                 type="button"
                 onClick={() => setSpaceMode(g.id)}
-                className={`px-3.5 py-1 rounded-full text-xs font-medium transition cursor-pointer ${
+                className={`px-3.5 py-1 rounded-full text-xs font-medium transition cursor-pointer whitespace-nowrap ${
                   spaceMode === g.id ? "bg-[#3A2148] text-[#F3D7A1]" : "text-[#F6EFE6]/55 hover:text-[#F6EFE6]"
                 }`}
               >
@@ -1027,32 +1168,44 @@ export default function SorenApp() {
               </button>
             ))}
           </div>
-          <span className="text-[11px] text-[#F6EFE6]/45 hidden sm:inline">
-            {hlubiaToday.monthName} {hlubiaToday.day} · {hlubiaToday.zodiac} season
-          </span>
-        </div>
-
-        {/* Focused Tab Rail (no overwhelm) */}
-        <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-3 mb-1">
-          {visibleTabs.map((t) => (
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            {visibleTabs.map((t) => (
+              <button
+                key={t.k}
+                onClick={() => setTab(t.k)}
+                className={`tabpill inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium px-3 py-1.5 transition cursor-pointer shrink-0 ${
+                  tab === t.k ? "tabpill-active" : ""
+                }`}
+              >
+                <t.icon className="w-3.5 h-3.5" strokeWidth={1.5} />
+                {t.label}
+              </button>
+            ))}
             <button
-              key={t.k}
-              onClick={() => setTab(t.k)}
-              className={`tabpill inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium px-3.5 py-1.5 transition cursor-pointer ${
-                tab === t.k ? "tabpill-active" : ""
+              type="button"
+              onClick={() => setIsMoreOpen(true)}
+              className={`tabpill inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium px-3 py-1.5 transition cursor-pointer shrink-0 ${
+                isMoreTabActive && spaceMode === "core" ? "tabpill-active" : ""
               }`}
+              title="Open Launcher"
             >
-              <t.icon className="w-3.5 h-3.5" strokeWidth={1.5} />
-              {t.label}
+              <LayoutGrid className="w-3.5 h-3.5" strokeWidth={1.5} />
+              More
             </button>
-          ))}
+          </div>
         </div>
 
         {locked ? (
           <Paywall me={me} onRefresh={refreshVoid} />
         ) : (
-          <div key={tab} className="glass tilt rounded-[22px] p-4 min-h-[60vh] anim-rise">
+          <div ref={stageRef} key={tab} className="glass tilt rounded-[22px] p-4 min-h-[60vh] anim-rise">
             {tab === "chat" && <Chat me={me} data={data} persist={persist} />}
+            {tab === "hluu_dairy" && (
+              <HluuDairyApp onBack={() => setTab("chat")} onToast={showToast} />
+            )}
+            {tab === "hluloader" && (
+              <HluLoader onBack={() => setTab("chat")} onToast={(msg) => showToast(msg)} />
+            )}
             {tab === "scrapbook" && (
               <AestheticScrapbook
                 memories={data.memories || []}
@@ -1248,14 +1401,9 @@ export default function SorenApp() {
         </footer>
       </div>
 
-      {/* Mobile Bottom Navigation Bar */}
+      {/* 5-Tab Core Bottom Navigation Bar (Mobile) */}
       <div className="sm:hidden fixed bottom-0 inset-x-0 z-30 bg-[#0A0714]/95 backdrop-blur-xl border-t border-white/[0.08] px-2 py-1 flex items-center justify-around text-[10px]">
-        {([
-          { k: "chat", label: "Chat", Icon: MessageSquare },
-          { k: "games", label: "Spark", Icon: Zap },
-          { k: "calendar", label: "Calendar", Icon: CalendarIcon },
-          { k: "finances", label: "Money", Icon: CreditCard },
-        ] as const).map(({ k, label, Icon }) => (
+        {CORE_TABS.map(({ k, label, icon: Icon }) => (
           <button
             key={k}
             onClick={() => setTab(k)}
@@ -1268,41 +1416,69 @@ export default function SorenApp() {
           </button>
         ))}
         <button
-          onClick={() => setIsMobileMoreOpen(true)}
-          className="flex flex-col items-center justify-center min-w-[44px] min-h-[44px] rounded-xl text-[#F6EFE6]/60"
+          onClick={() => setIsMoreOpen(true)}
+          className={`flex flex-col items-center justify-center min-w-[44px] min-h-[44px] rounded-xl transition ${
+            isMoreTabActive ? "text-[#E7A0B6] font-semibold" : "text-[#F6EFE6]/60"
+          }`}
         >
-          <Sparkles className="w-[18px] h-[18px]" strokeWidth={1.5} />
+          <LayoutGrid className="w-[18px] h-[18px]" strokeWidth={1.5} />
           <span>More</span>
         </button>
       </div>
 
-      {isMobileMoreOpen && (
+      {/* Grouped Launcher Sheet (Mobile & Desktop) */}
+      {isMoreOpen && (
         <div
-          className="fixed inset-0 z-50 bg-[#0A0714]/85 backdrop-blur-md flex items-end sm:hidden"
-          onClick={() => setIsMobileMoreOpen(false)}
+          className="fixed inset-0 z-50 bg-[#0A0714]/85 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4"
+          onClick={() => setIsMoreOpen(false)}
         >
           <div
-            className="w-full rounded-t-3xl bg-[#171233] border-t border-white/[0.08] p-5 pb-8 space-y-3 max-h-[80vh] overflow-y-auto"
+            className="w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl bg-[#171233] border border-white/[0.08] p-5 pb-8 space-y-5 max-h-[82vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between pb-2 border-b border-white/[0.08]">
-              <span className="font-serif text-xl text-[#F3D7A1]">All Hlubia Tools</span>
-              <button onClick={() => setIsMobileMoreOpen(false)} className="text-[#F6EFE6]/60">✕</button>
+            <div className="flex items-center justify-between pb-3 border-b border-white/[0.08]">
+              <div>
+                <span className="font-serif text-xl text-[#F3D7A1]">Hlubia Launcher</span>
+                <p className="text-[11px] text-[#F6EFE6]/55 mt-0.5">Everything in your space, neatly grouped.</p>
+              </div>
+              <button
+                onClick={() => setIsMoreOpen(false)}
+                className="w-8 h-8 rounded-full bg-white/[0.05] hover:bg-white/[0.1] text-[#F6EFE6]/70 flex items-center justify-center cursor-pointer"
+                aria-label="Close launcher"
+              >
+                ✕
+              </button>
             </div>
-            <div className="grid grid-cols-3 gap-2">
-              {TABS.filter((t) => t.k !== "admin" || isVipOrCreator(me.email)).map((t) => (
-                <button
-                  key={t.k}
-                  onClick={() => { setTab(t.k); setIsMobileMoreOpen(false); }}
-                  className={`p-3 rounded-xl border text-center text-[11px] font-medium flex flex-col items-center gap-1.5 ${
-                    tab === t.k ? "bg-[#3A2148] border-[#E7A0B6]/45 text-[#F3D7A1]" : "bg-[#0A0714]/40 border-white/[0.07] text-[#F6EFE6]/75"
-                  }`}
-                >
-                  <t.icon className="w-4 h-4" strokeWidth={1.5} />
-                  <span>{t.label}</span>
-                </button>
-              ))}
-            </div>
+
+            {LAUNCHER_SECTIONS.map((sec) => {
+              const items = sec.keys
+                .map((key) => TABS.find((t) => t.k === key))
+                .filter((t): t is TabDef => Boolean(t && (t.k !== "admin" || isVipOrCreator(me.email))));
+              if (items.length === 0) return null;
+              return (
+                <div key={sec.title} className="space-y-2">
+                  <div className="text-[11px] uppercase tracking-[0.16em] text-[#F3D7A1]/70 font-medium">
+                    {sec.title}
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    {items.map((t) => (
+                      <button
+                        key={t.k}
+                        onClick={() => { setTab(t.k); setIsMoreOpen(false); }}
+                        className={`p-3 rounded-xl border text-center text-[11px] font-medium flex flex-col items-center gap-1.5 transition cursor-pointer ${
+                          tab === t.k
+                            ? "bg-[#3A2148] border-[#E7A0B6]/45 text-[#F3D7A1]"
+                            : "bg-[#0A0714]/45 border-white/[0.07] text-[#F6EFE6]/75 hover:border-white/[0.16]"
+                        }`}
+                      >
+                        <t.icon className="w-4 h-4" strokeWidth={1.5} />
+                        <span>{t.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
       )}
@@ -1613,8 +1789,7 @@ function Calendar({ me, setMe, data, persist }: { me: User; setMe: (u: User) => 
   const birth = useMemo(() => parseKey(me.realBirthday || new Date().toISOString().slice(0, 10)), [me.realBirthday]);
 
   // notifications
-  const [notifyOk, setNotifyOk] = useState(false);
-  useEffect(() => { setNotifyOk(typeof Notification !== "undefined" && Notification.permission === "granted"); }, []);
+  const [notifyOk, setNotifyOk] = useState(() => typeof Notification !== "undefined" && Notification.permission === "granted");
   const askNotify = async () => { if (typeof Notification !== "undefined") { await Notification.requestPermission(); setNotifyOk(Notification.permission === "granted"); } };
   useEffect(() => {
     if (!notifyOk) return;
@@ -1904,7 +2079,7 @@ function AIUI({ data, me }: { data: CoupleData; me: User }) {
       <div className="bg-gradient-to-r from-pink-100 to-violet-100 rounded-xl p-2 text-xs mt-1 text-gray-900">
         <div className="font-bold">Love score: {ins.score}/100 </div>
         <div>{ins.summary}</div>
-        <div className="mt-1"><b>What's missing:</b><ul className="list-disc ml-4">{ins.missing.map((m, i) => <li key={i}>{m}</li>)}</ul></div>
+        <div className="mt-1"><b>What&apos;s missing:</b><ul className="list-disc ml-4">{ins.missing.map((m, i) => <li key={i}>{m}</li>)}</ul></div>
         <div className="mt-1"><b>Do more:</b><ul className="list-disc ml-4">{ins.doMore.map((m, i) => <li key={i}>{m}</li>)}</ul></div>
       </div>
       <div className="flex gap-2 mt-2"><input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === "Enter" && ask()} placeholder="Ask Hlubia anything…" className="flex-1 border rounded-xl px-3 py-2 text-sm" /><button onClick={ask} className="bg-violet-600 text-white rounded-xl px-4 text-sm font-bold">Ask</button></div>
@@ -2194,7 +2369,7 @@ function PayProfile({ me, setMe, onRefresh, onOpenDeletion }: { me: User; setMe:
       {isCreator && (
         <div className="bg-violet-50 rounded-xl p-2 shadow">
           <div className="font-black text-xs"> Creator payment setup (only you see this)</div>
-          <p className="text-[11px]">Your eSewa QR lives at <b>/qr.jpg</b> (already saved ). Overseas friends can't use eSewa — add your Wise link below for them.</p>
+          <p className="text-[11px]">Your eSewa QR lives at <b>/qr.jpg</b> (already saved ). Overseas friends can&apos;t use eSewa — add your Wise link below for them.</p>
           <textarea value={bt} onChange={(e) => setBt(e.target.value)} rows={2} placeholder="e.g. eSewa rexrana69 — scan QR, send 260 NPR (or 492 for both), screenshot to …" className="w-full border rounded-lg p-2 text-xs mt-1" />
           <input value={qr} onChange={(e) => setQr(e.target.value)} placeholder="QR path (default /qr.jpg)" className="w-full border rounded-lg p-2 text-xs mt-1" />
           <input value={wise} onChange={(e) => setWise(e.target.value)} placeholder="Wise link for overseas (e.g. https://wise.com/pay/me/...)" className="w-full border rounded-lg p-2 text-xs mt-1" />
