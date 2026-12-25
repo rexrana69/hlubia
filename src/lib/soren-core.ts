@@ -5,7 +5,7 @@ export const CREATOR_EMAIL = "rexrana69@gmail.com";
 export const APP_NAME = "Hlubia";
 export const APP_TAGLINE = "Your world, shared with your person.";
 export const LINK_PRICE_NPR = 260;      // per person (separate)
-export const BUNDLE_PRICE_NPR = 492;    // both partners, one payment (save 28)
+export const BUNDLE_PRICE_NPR = 420;    // both partners, one payment (save 100 · root 6)
 
 // Candlelight Night-Room Palette (no neon, no pure white)
 export const HLUBIA_PALETTE = {
@@ -201,18 +201,18 @@ export const CURRENCY_RATES: Record<string, {
   singleRoot: string;
   bundleRoot: string;
 }> = {
-  NPR: { label: "Nepali Rupee",      symbol: "Rs",   amount: 260,   single: 260,   bundle: 492,   decimals: 0, singleRoot: "2+6+0 = 8",     bundleRoot: "4+9+2 = 15 → 6" },
-  INR: { label: "Indian Rupee",      symbol: "₹",    amount: 161,   single: 161,   bundle: 294,   decimals: 0, singleRoot: "1+6+1 = 8",     bundleRoot: "2+9+4 = 15 → 6" },
-  USD: { label: "US Dollar",         symbol: "$",    amount: 2.60,  single: 2.60,  bundle: 4.92,  decimals: 2, singleRoot: "2+6+0 = 8",     bundleRoot: "4+9+2 = 15 → 6" },
-  EUR: { label: "Euro",              symbol: "€",    amount: 2.42,  single: 2.42,  bundle: 4.29,  decimals: 2, singleRoot: "2+4+2 = 8",     bundleRoot: "4+2+9 = 15 → 6" },
-  GBP: { label: "British Pound",     symbol: "£",    amount: 2.15,  single: 2.15,  bundle: 3.93,  decimals: 2, singleRoot: "2+1+5 = 8",     bundleRoot: "3+9+3 = 15 → 6" },
-  AUD: { label: "Australian Dollar", symbol: "A$",   amount: 3.95,  single: 3.95,  bundle: 6.99,  decimals: 2, singleRoot: "3+9+5 = 17 → 8",bundleRoot: "6+9+9 = 24 → 6" },
-  CNY: { label: "Chinese Yuan",      symbol: "¥",    amount: 17,    single: 17,    bundle: 28.5,  decimals: 1, singleRoot: "1+7 = 8",       bundleRoot: "2+8+5 = 15 → 6" },
-  MYR: { label: "Malaysian Ringgit", symbol: "RM",   amount: 8.90,  single: 8.90,  bundle: 15.90, decimals: 2, singleRoot: "8+9+0 = 17 → 8",bundleRoot: "1+5+9 = 15 → 6" },
-  VND: { label: "Vietnamese Dong",   symbol: "₫",    amount: 53000, single: 53000, bundle: 96000, decimals: 0, singleRoot: "5+3 = 8",       bundleRoot: "9+6 = 15 → 6" },
-  PKR: { label: "Pakistani Rupee",   symbol: "Rs",   amount: 530,   single: 530,   bundle: 960,   decimals: 0, singleRoot: "5+3+0 = 8",     bundleRoot: "9+6+0 = 15 → 6" },
-  BDT: { label: "Bangladeshi Taka",  symbol: "৳",    amount: 233,   single: 233,   bundle: 429,   decimals: 0, singleRoot: "2+3+3 = 8",     bundleRoot: "4+2+9 = 15 → 6" },
-  AED: { label: "UAE Dirham",        symbol: "د.إ",  amount: 8,     single: 8,     bundle: 15,    decimals: 0, singleRoot: "8",             bundleRoot: "1+5 = 6" },
+  NPR: { label: "Nepali Rupee",      symbol: "Rs",   amount: 260,   single: 260,   bundle: 420,   decimals: 0, singleRoot: "2+6+0 = 8",     bundleRoot: "4+2+0 = 6" },
+  INR: { label: "Indian Rupee",      symbol: "₹",    amount: 161,   single: 161,   bundle: 240,   decimals: 0, singleRoot: "1+6+1 = 8",     bundleRoot: "2+4+0 = 6" },
+  USD: { label: "US Dollar",         symbol: "$",    amount: 17,    single: 17,    bundle: 24,    decimals: 0, singleRoot: "1+7 = 8",       bundleRoot: "2+4 = 6 (Life Path)" },
+  EUR: { label: "Euro",              symbol: "€",    amount: 17,    single: 17,    bundle: 24,    decimals: 0, singleRoot: "1+7 = 8",       bundleRoot: "2+4 = 6 (Life Path)" },
+  GBP: { label: "British Pound",     symbol: "£",    amount: 12.50, single: 12.50, bundle: 19.50, decimals: 2, singleRoot: "1+2+5+0 = 8",   bundleRoot: "1+9+5+0 = 15 → 6" },
+  AUD: { label: "Australian Dollar", symbol: "A$",   amount: 26,    single: 26,    bundle: 42,    decimals: 0, singleRoot: "2+6 = 8",       bundleRoot: "4+2 = 6" },
+  CNY: { label: "Chinese Yuan",      symbol: "¥",    amount: 53,    single: 53,    bundle: 78,    decimals: 0, singleRoot: "5+3 = 8",       bundleRoot: "7+8 = 15 → 6" },
+  MYR: { label: "Malaysian Ringgit", symbol: "RM",   amount: 26,    single: 26,    bundle: 42,    decimals: 0, singleRoot: "2+6 = 8",       bundleRoot: "4+2 = 6" },
+  VND: { label: "Vietnamese Dong",   symbol: "₫",    amount: 53000, single: 53000, bundle: 78000, decimals: 0, singleRoot: "5+3 = 8",       bundleRoot: "7+8 = 15 → 6" },
+  PKR: { label: "Pakistani Rupee",   symbol: "Rs",   amount: 530,   single: 530,   bundle: 780,   decimals: 0, singleRoot: "5+3+0 = 8",     bundleRoot: "7+8+0 = 15 → 6" },
+  BDT: { label: "Bangladeshi Taka",  symbol: "৳",    amount: 233,   single: 233,   bundle: 330,   decimals: 0, singleRoot: "2+3+3 = 8",     bundleRoot: "3+3+0 = 6" },
+  AED: { label: "UAE Dirham",        symbol: "د.إ",  amount: 62,    single: 62,    bundle: 87,    decimals: 0, singleRoot: "6+2 = 8",       bundleRoot: "8+7 = 15 → 6" },
 };
 
 // ---------- Hlubia 13-Month Calendar (Exact user specification) ----------

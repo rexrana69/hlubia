@@ -133,7 +133,7 @@ export function LegalModals({
 
               <h3 className="font-semibold text-[#F6EFE6]">3. Clear Pricing &amp; Renewal Terms</h3>
               <p>
-                All one-time link fees (NPR 260 / NPR 492 bundle) and optional passes clearly display amounts and terms before confirmation. No silent auto-renewals occur without your affirmative consent.
+                All one-time link fees (e.g., NPR 260 / NPR 420 pair bundle, or fixed local-currency equivalents shown at checkout) and optional passes clearly display amounts and terms before confirmation. No silent auto-renewals occur without your affirmative consent.
               </p>
 
               <h3 className="font-semibold text-[#F6EFE6]">4. User Content &amp; Media Rules</h3>

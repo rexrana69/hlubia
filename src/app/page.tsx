@@ -2370,7 +2370,7 @@ function PayProfile({ me, setMe, onRefresh, onOpenDeletion }: { me: User; setMe:
         <div className="bg-violet-50 rounded-xl p-2 shadow">
           <div className="font-black text-xs"> Creator payment setup (only you see this)</div>
           <p className="text-[11px]">Your eSewa QR lives at <b>/qr.jpg</b> (already saved ). Overseas friends can&apos;t use eSewa — add your Wise link below for them.</p>
-          <textarea value={bt} onChange={(e) => setBt(e.target.value)} rows={2} placeholder="e.g. eSewa rexrana69 — scan QR, send 260 NPR (or 492 for both), screenshot to …" className="w-full border rounded-lg p-2 text-xs mt-1" />
+          <textarea value={bt} onChange={(e) => setBt(e.target.value)} rows={2} placeholder={`e.g. eSewa rexrana69 — scan QR, send ${LINK_PRICE_NPR} NPR (or ${BUNDLE_PRICE_NPR} for both), screenshot to …`} className="w-full border rounded-lg p-2 text-xs mt-1" />
           <input value={qr} onChange={(e) => setQr(e.target.value)} placeholder="QR path (default /qr.jpg)" className="w-full border rounded-lg p-2 text-xs mt-1" />
           <input value={wise} onChange={(e) => setWise(e.target.value)} placeholder="Wise link for overseas (e.g. https://wise.com/pay/me/...)" className="w-full border rounded-lg p-2 text-xs mt-1" />
           <div className="flex flex-wrap gap-2 mt-1">
@@ -2378,7 +2378,7 @@ function PayProfile({ me, setMe, onRefresh, onOpenDeletion }: { me: User; setMe:
             <button onClick={() => { void setPaymentsOn(!on); setOn(!on); }} className={`text-xs rounded-lg px-3 py-1 font-bold ${on ? "bg-red-600 text-white" : "bg-green-600 text-white"}`}>{on ? "Stop payments" : "Start payments"}</button>
             <button onClick={() => { void setPrivateMode(!priv); setPriv(!priv); }} className={`text-xs rounded-lg px-3 py-1 font-bold ${priv ? "bg-amber-600 text-white" : "bg-gray-500 text-white"}`}>{priv ? " Private: ON (invite-only)" : " Private: OFF (public)"}</button>
           </div>
-          <p className="text-[10px] mt-1">Private ON = only your 9 slot emails (+ you) can even open the site. Prices: 260 each separately · 492 together.</p>
+          <p className="text-[10px] mt-1">Private ON = only your 9 slot emails (+ you) can even open the site. Prices: {LINK_PRICE_NPR} each separately · {BUNDLE_PRICE_NPR} together.</p>
         </div>
       )}
     </div>
@@ -2427,7 +2427,7 @@ function Admin({ me, onRefresh }: { me: User; onRefresh: () => void }) {
   return (
     <div className="text-sm">
       <h2 className="font-black text-base"> Creator Admin — {SLOT_COUNT} couple slots ({filled}/{SLOT_COUNT} used)</h2>
-      <p className="text-[11px] text-gray-600">Only YOU ({CREATOR_EMAIL}) can add/remove. Site is <b>{privateMode() ? " PRIVATE — only slot emails can open it" : " PUBLIC — anyone can register"}</b> (toggle in Pay/Profile). Invited people skip the wall while payments are OFF; once ON they choose 260 separate / 492 together.</p>
+      <p className="text-[11px] text-gray-600">Only YOU ({CREATOR_EMAIL}) can add/remove. Site is <b>{privateMode() ? " PRIVATE — only slot emails can open it" : " PUBLIC — anyone can register"}</b> (toggle in Pay/Profile). Invited people skip the wall while payments are OFF; once ON they choose {LINK_PRICE_NPR} separate / {BUNDLE_PRICE_NPR} together.</p>
       <div className="space-y-2 mt-2">
         {Array.from({ length: SLOT_COUNT }, (_, i) => {
           const active = Boolean(pairSlots[i]?.a || pairSlots[i]?.b);
