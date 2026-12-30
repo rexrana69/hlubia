@@ -237,6 +237,7 @@ export default function PlacesMap({
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<LeafletNS.Map | null>(null);
   const leafletRef = useRef<typeof LeafletNS | null>(null);
+  const tileLayersRef = useRef<LeafletNS.TileLayer[]>([]);
   const markersRef = useRef<LeafletNS.Marker[]>([]);
   const userMarkerRef = useRef<LeafletNS.CircleMarker | null>(null);
   const hasFittedRef = useRef(false);
@@ -251,6 +252,12 @@ export default function PlacesMap({
   const [searchError, setSearchError] = useState<string | null>(null);
   const [activePlaceId, setActivePlaceId] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<"split" | "map" | "list">("split");
+  const [mapStyle, setMapStyle] = useState<"google" | "dark" | "street" | "satellite">("google");
+  const [myCoords, setMyCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [googleQuery, setGoogleQuery] = useState<string>(() =>
+    places.length > 0 ? `${places[0].lat},${places[0].lng}` : "Kathmandu, Nepal"
+  );
+  const [googleZoom, setGoogleZoom] = useState<number>(places.length > 0 ? 14 : 13);
   const [isLocating, setIsLocating] = useState(false);
   const [mapNotice, setMapNotice] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -339,40 +346,54 @@ export default function PlacesMap({
 
       L.control.zoom({ position: "bottomright" }).addTo(map);
 
-      // Esri Dark Gray Canvas (keyless, fast CDN) matching Candlelight #0A0714 ink
-      const esriBase = L.tileLayer(
-        "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",
-        {
-          attribution: "Tiles &copy; Esri &middot; OpenStreetMap contributors",
-          maxNativeZoom: 16,
-          maxZoom: 19,
+      // Load active Leaflet basemap (keyless Esri + OSM fallback)
+      const attachBasemap = (style: "dark" | "street" | "satellite") => {
+        tileLayersRef.current.forEach((layer) => {
+          try { map.removeLayer(layer); } catch {}
+        });
+        tileLayersRef.current = [];
+        if (style === "street") {
+          const street = L.tileLayer(
+            "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+            { attribution: "Tiles &copy; Esri &middot; OpenStreetMap", maxZoom: 19 }
+          ).addTo(map);
+          tileLayersRef.current = [street];
+          return;
         }
-      ).addTo(map);
-
-      const esriLabels = L.tileLayer(
-        "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}",
-        {
-          maxNativeZoom: 16,
-          maxZoom: 19,
+        if (style === "satellite") {
+          const sat = L.tileLayer(
+            "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+            { attribution: "Tiles &copy; Esri Imagery", maxZoom: 19 }
+          ).addTo(map);
+          tileLayersRef.current = [sat];
+          return;
         }
-      ).addTo(map);
-
-      // Automatic fallback to keyless OpenStreetMap if Esri tiles fail on a user's network
-      let tileErrors = 0;
-      let fallbackActive = false;
-      esriBase.on("tileerror", () => {
-        tileErrors += 1;
-        if (!fallbackActive && tileErrors >= 3) {
-          fallbackActive = true;
-          map.removeLayer(esriBase);
-          map.removeLayer(esriLabels);
-          L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-            attribution: "&copy; OpenStreetMap contributors",
-            maxZoom: 19,
-            className: "hlubia-osm-fallback",
-          }).addTo(map);
-        }
-      });
+        const esriBase = L.tileLayer(
+          "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",
+          { attribution: "Tiles &copy; Esri &middot; OpenStreetMap", maxNativeZoom: 16, maxZoom: 19 }
+        ).addTo(map);
+        const esriLabels = L.tileLayer(
+          "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}",
+          { maxNativeZoom: 16, maxZoom: 19 }
+        ).addTo(map);
+        let tileErrors = 0;
+        let fallbackActive = false;
+        esriBase.on("tileerror", () => {
+          tileErrors += 1;
+          if (!fallbackActive && tileErrors >= 3) {
+            fallbackActive = true;
+            try { map.removeLayer(esriBase); map.removeLayer(esriLabels); } catch {}
+            const osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+              attribution: "&copy; OpenStreetMap contributors",
+              maxZoom: 19,
+              className: "hlubia-osm-fallback",
+            }).addTo(map);
+            tileLayersRef.current = [osm];
+          }
+        });
+        tileLayersRef.current = [esriBase, esriLabels];
+      };
+      attachBasemap("dark");
 
       map.on("click", (e: LeafletNS.LeafletMouseEvent) => {
         const lat = Number(e.latlng.lat.toFixed(5));
@@ -428,14 +449,52 @@ export default function PlacesMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Switch Leaflet basemap when user toggles Dark / Street / Satellite
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    const L = leafletRef.current;
+    if (!map || !L || mapStyle === "google") return;
+    tileLayersRef.current.forEach((layer) => {
+      try { map.removeLayer(layer); } catch {}
+    });
+    tileLayersRef.current = [];
+    if (mapStyle === "street") {
+      tileLayersRef.current = [
+        L.tileLayer(
+          "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+          { attribution: "Tiles &copy; Esri &middot; OpenStreetMap", maxZoom: 19 }
+        ).addTo(map),
+      ];
+    } else if (mapStyle === "satellite") {
+      tileLayersRef.current = [
+        L.tileLayer(
+          "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+          { attribution: "Tiles &copy; Esri Imagery", maxZoom: 19 }
+        ).addTo(map),
+      ];
+    } else {
+      const base = L.tileLayer(
+        "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",
+        { attribution: "Tiles &copy; Esri &middot; OpenStreetMap", maxNativeZoom: 16, maxZoom: 19 }
+      ).addTo(map);
+      const refLayer = L.tileLayer(
+        "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}",
+        { maxNativeZoom: 16, maxZoom: 19 }
+      ).addTo(map);
+      tileLayersRef.current = [base, refLayer];
+    }
+    const t = window.setTimeout(() => map.invalidateSize({ animate: false }), 60);
+    return () => window.clearTimeout(t);
+  }, [mapStyle]);
+
   // Recalculate map container dimensions whenever viewMode toggles
   useEffect(() => {
-    if (viewMode === "list" || !mapInstanceRef.current) return;
+    if (viewMode === "list" || mapStyle === "google" || !mapInstanceRef.current) return;
     const t = setTimeout(() => {
       mapInstanceRef.current?.invalidateSize({ animate: false });
     }, 60);
     return () => clearTimeout(t);
-  }, [viewMode]);
+  }, [viewMode, mapStyle]);
 
   // Re-render SVG pins whenever filtered places or active selection change
   useEffect(() => {
@@ -479,6 +538,9 @@ export default function PlacesMap({
       (pos) => {
         setIsLocating(false);
         const { latitude, longitude } = pos.coords;
+        setMyCoords({ lat: latitude, lng: longitude });
+        setGoogleQuery(`${latitude.toFixed(6)},${longitude.toFixed(6)}`);
+        setGoogleZoom(16);
         const map = mapInstanceRef.current;
         const L = leafletRef.current;
         if (map && L) {
@@ -490,16 +552,16 @@ export default function PlacesMap({
             fillColor: "#E7A0B6",
             fillOpacity: 0.9,
           }).addTo(map);
-          map.flyTo([latitude, longitude], 13, { duration: 0.9 });
-          if (viewMode === "list") setViewMode("split");
-          flashNotice("Centered on your current location.");
+          map.flyTo([latitude, longitude], 15, { duration: 0.9 });
         }
+        if (viewMode === "list") setViewMode("split");
+        flashNotice(`Live location: ${latitude.toFixed(4)}, ${longitude.toFixed(4)}`);
       },
       () => {
         setIsLocating(false);
-        flashNotice("Location permission declined. Map remains manual.");
+        flashNotice("Location permission declined. Allow GPS in browser settings to center.");
       },
-      { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 }
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 }
     );
   }
 
@@ -507,6 +569,12 @@ export default function PlacesMap({
     e.preventDefault();
     const q = searchQuery.trim();
     if (!q) return;
+
+    if (mapStyle === "google") {
+      setGoogleQuery(q);
+      setGoogleZoom(15);
+      if (viewMode === "list") setViewMode("split");
+    }
 
     if (searchAbortRef.current) searchAbortRef.current.abort();
     const controller = new AbortController();
@@ -541,6 +609,8 @@ export default function PlacesMap({
     const lon = Number(result.lon);
     setNewLat(lat);
     setNewLng(lon);
+    setGoogleQuery(`${lat.toFixed(6)},${lon.toFixed(6)}`);
+    setGoogleZoom(15);
     setNewTitle(result.display_name.split(",")[0].trim());
     setNewLocationName(result.display_name);
     setSearchResults([]);
@@ -557,6 +627,8 @@ export default function PlacesMap({
   function handleFlyToPlace(place: CouplePlace) {
     setActivePlaceId(place.id);
     setConfirmDeleteId(null);
+    setGoogleQuery(`${place.lat},${place.lng}`);
+    setGoogleZoom(16);
     if (viewMode === "list") setViewMode("split");
     if (mapInstanceRef.current) {
       mapInstanceRef.current.flyTo([place.lat, place.lng], 13, { duration: 0.9 });
@@ -827,6 +899,71 @@ export default function PlacesMap({
         })}
       </div>
 
+      {/* Map Layer & Google Maps Quick Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="inline-flex rounded-xl bg-[#171233]/85 p-1 border border-white/[0.08] gap-0.5">
+          {(
+            [
+              { id: "google", label: "Google Maps" },
+              { id: "dark", label: "Dark Pins" },
+              { id: "street", label: "Street" },
+              { id: "satellite", label: "Satellite" },
+            ] as const
+          ).map((layer) => (
+            <button
+              key={layer.id}
+              type="button"
+              onClick={() => setMapStyle(layer.id)}
+              className={`px-3 py-1 rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                mapStyle === layer.id
+                  ? "bg-[#3A2148] text-[#F3D7A1] font-medium"
+                  : "text-[#F6EFE6]/60 hover:text-[#F6EFE6]"
+              }`}
+            >
+              {layer.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          {([
+            { label: "Cafes", q: "cafes" },
+            { label: "Food", q: "restaurants" },
+            { label: "Parks", q: "parks" },
+          ] as const).map((preset) => (
+            <button
+              key={preset.q}
+              type="button"
+              onClick={() => {
+                const near = myCoords
+                  ? `${preset.q} near ${myCoords.lat.toFixed(5)},${myCoords.lng.toFixed(5)}`
+                  : `${preset.q} near ${googleQuery}`;
+                setMapStyle("google");
+                setGoogleQuery(near);
+                setGoogleZoom(15);
+                if (viewMode === "list") setViewMode("split");
+              }}
+              className="px-2.5 py-1 rounded-full bg-[#171233]/75 hover:bg-[#3A2148] border border-white/[0.08] text-[#F6EFE6]/75 hover:text-[#F3D7A1] cursor-pointer"
+            >
+              {preset.label}
+            </button>
+          ))}
+          <a
+            href={
+              myCoords
+                ? `https://www.google.com/maps/search/?api=1&query=${myCoords.lat},${myCoords.lng}`
+                : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(googleQuery)}`
+            }
+            target="_blank"
+            rel="noopener noreferrer"
+            className="px-2.5 py-1 rounded-full bg-[#E7A0B6]/15 hover:bg-[#E7A0B6]/25 border border-[#E7A0B6]/35 text-[#E7A0B6] inline-flex items-center gap-1"
+          >
+            <span>Open Google</span>
+            <ExternalLink className="w-3 h-3" strokeWidth={1.7} />
+          </a>
+        </div>
+      </div>
+
       {/* Main Split / Map / List Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         {/* Map stays mounted and hides via CSS so Leaflet keeps pan/zoom state */}
@@ -839,12 +976,29 @@ export default function PlacesMap({
               : "lg:col-span-7 h-[420px] sm:h-[520px] lg:h-[580px]"
           }`}
         >
-          <div ref={mapContainerRef} className="w-full h-full z-0" />
+          {/* Real Google Maps embed (keyless, official Google embed — shows cafes, businesses, streets & transit) */}
+          {mapStyle === "google" && (
+            <iframe
+              key={`${googleQuery}-${googleZoom}`}
+              title="Google Maps View"
+              src={`https://maps.google.com/maps?q=${encodeURIComponent(googleQuery)}&z=${googleZoom}&output=embed`}
+              className="w-full h-full border-0 relative z-0"
+              loading="lazy"
+              referrerPolicy="no-referrer-when-downgrade"
+              allowFullScreen
+            />
+          )}
+
+          {/* Leaflet pin-drop map (hidden while Google iframe is active) */}
+          <div
+            ref={mapContainerRef}
+            className={`w-full h-full z-0 ${mapStyle === "google" ? "hidden" : ""}`}
+          />
 
           {/* Top-left quiet hint */}
-          <div className="absolute top-3 left-3 z-10 px-3 py-1.5 rounded-full bg-[#0A0714]/82 backdrop-blur-sm border border-white/[0.1] text-[11px] text-[#F6EFE6]/80 pointer-events-none inline-flex items-center gap-1.5">
+          <div className="absolute top-3 left-3 z-10 px-3 py-1.5 rounded-full bg-[#0A0714]/86 backdrop-blur-sm border border-white/[0.1] text-[11px] text-[#F6EFE6]/85 pointer-events-none inline-flex items-center gap-1.5">
             <MapPin className="w-3 h-3 text-[#E7A0B6]" strokeWidth={1.8} aria-hidden="true" />
-            <span>Click map to drop a pin</span>
+            <span>{mapStyle === "google" ? "Google Maps · switch to Dark Pins to drop" : "Click map to drop a pin"}</span>
           </div>
 
           {/* Top-right explicit current-location button (zero silent tracking) */}
@@ -952,7 +1106,11 @@ export default function PlacesMap({
                 </div>
 
                 <a
-                  href={`https://www.google.com/maps/search/?api=1&query=${activePlace.lat},${activePlace.lng}`}
+                  href={
+                    myCoords
+                      ? `https://www.google.com/maps/dir/?api=1&origin=${myCoords.lat},${myCoords.lng}&destination=${activePlace.lat},${activePlace.lng}`
+                      : `https://www.google.com/maps/search/?api=1&query=${activePlace.lat},${activePlace.lng}`
+                  }
                   target="_blank"
                   rel="noopener noreferrer"
                   className="text-[11px] text-[#F3D7A1] hover:text-[#E7A0B6] inline-flex items-center gap-1 font-medium"

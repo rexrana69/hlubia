@@ -1135,14 +1135,31 @@ export default function HlubiaApp() {
               {tab === "calendar" && (
                 <div className="space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/[0.08]">
-                    <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#0A0714]/55 border border-white/[0.08]">
+                    <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[#0A0714]/55 border border-white/[0.08]">
                       {(["hlubia13", "interactive", "lunar13"] as const).map((m) => (
                         <button key={m} type="button" onClick={() => setCalendarSubMode(m)} className={`px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer ${calendarSubMode === m ? "bg-[#3A2148] text-[#F3D7A1]" : "text-[#F6EFE6]/60 hover:text-[#F6EFE6]"}`}>
-                          {m === "hlubia13" ? "13-Month (Simple)" : m === "interactive" ? "Time-Grid" : "BS & Trackers"}
+                          {m === "hlubia13" ? "13-Month (Simple)" : m === "interactive" ? "Normal (Google Calendar)" : "BS & Trackers"}
                         </button>
                       ))}
                     </div>
-                    <span className="text-[11px] text-[#F6EFE6]/45 hidden sm:inline">Sol 6 = Valentine&apos;s (Jul 6) · Nepal, India, China &amp; EU</span>
+                    <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                      <a
+                        href="https://calendar.google.com/calendar/r"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-2.5 py-1 rounded-full bg-white/[0.05] hover:bg-[#3A2148] border border-white/[0.08] text-[#F3D7A1] transition"
+                      >
+                        Open Google Calendar ↗
+                      </a>
+                      <a
+                        href="https://calendar.google.com/calendar/r/eventedit"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-2.5 py-1 rounded-full bg-[#E7A0B6]/15 hover:bg-[#E7A0B6]/25 border border-[#E7A0B6]/35 text-[#E7A0B6] transition"
+                      >
+                        + Add to Google Cal
+                      </a>
+                    </div>
                   </div>
                   {calendarSubMode === "hlubia13" ? (
                     <HlubiaCalendar events={data.events || []} userEmail={me.email} initialRegion={me.region} onSaveEvent={handleSaveEvent} onDeleteEvent={handleDeleteEvent} onOpenProGrid={() => setCalendarSubMode("interactive")} />
