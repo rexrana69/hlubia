@@ -152,7 +152,7 @@ export default function MedicalSection({
 
   const handleDownloadDossier = () => {
     const report = {
-      title: "Soren Couple Comprehensive Medical History Dossier",
+      title: "Hlubia Comprehensive Medical History Dossier",
       generatedAt: new Date().toISOString(),
       coupleCode: me.coupleCode,
       partner1: {
@@ -183,7 +183,7 @@ export default function MedicalSection({
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `soren-couple-medical-history-${me.coupleCode}.json`;
+    a.download = `hlubia-medical-history-${me.coupleCode}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };

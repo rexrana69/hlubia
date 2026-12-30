@@ -26,8 +26,10 @@ export const viewport: Viewport = {
   maximumScale: 1,
 };
 
+const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "https://soren-alpha.vercel.app";
+
 export const metadata: Metadata = {
-  metadataBase: new URL("https://soren-alpha.vercel.app"),
+  metadataBase: new URL(APP_URL),
   title: "Hlubia — Your world, shared with your person",
   description:
     "One private space for the memories you make, the plans you share, and the everyday life you manage together. Spark daily questions, Memory Drop recaps, 13-month calendar, travel map, and shared finances.",
@@ -44,7 +46,7 @@ export const metadata: Metadata = {
   manifest: "/manifest.json",
   openGraph: {
     type: "website",
-    url: "https://soren-alpha.vercel.app",
+    url: APP_URL,
     siteName: "Hlubia",
     title: "Hlubia — Your world, shared with your person",
     description: "Connect, remember, and organize inside a quiet candlelit room built for two.",

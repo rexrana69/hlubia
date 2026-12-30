@@ -26,7 +26,7 @@ export function parseNaturalLanguageEvent(input: string, baseDate: Date = new Da
   }
 
   let work = trimmed;
-  let targetDate = new Date(baseDate);
+  const targetDate = new Date(baseDate);
   let timeStr: string | undefined = undefined;
   let duration = 30;
   let hasVideo = false;

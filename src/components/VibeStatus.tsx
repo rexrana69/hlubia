@@ -1,5 +1,5 @@
 "use client";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Activity, BookOpen, Briefcase, Clock, CloudRain, Coffee,
   Gamepad2, Headphones, Heart, Moon, Pencil, Sparkles, Utensils, X
@@ -54,14 +54,26 @@ export default function VibeStatus({
   onSendLovePulse,
 }: VibeStatusProps) {
   const [isOpen, setIsOpen] = useState(false);
-  const [customIcon, setCustomIcon] = useState("sparkles");
+  const [customIcon] = useState("sparkles");
   const [customText, setCustomText] = useState("");
+  const [nowTs, setNowTs] = useState<number>(0);
+
+  useEffect(() => {
+    const update = () => setNowTs(Date.now());
+    const t0 = window.setTimeout(update, 0);
+    const id = window.setInterval(update, 60000);
+    return () => {
+      window.clearTimeout(t0);
+      window.clearInterval(id);
+    };
+  }, []);
 
   const myVibe = vibeStatus[myEmail.toLowerCase()];
   const partnerVibe = partnerEmail ? vibeStatus[partnerEmail.toLowerCase()] : undefined;
 
   const formatTime = (ts: number) => {
-    const min = Math.round((Date.now() - ts) / 60000);
+    if (!nowTs) return "Recent";
+    const min = Math.round((nowTs - ts) / 60000);
     if (min < 1) return "Just now";
     if (min < 60) return `${min}m ago`;
     const hrs = Math.round(min / 60);

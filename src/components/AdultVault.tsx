@@ -222,7 +222,7 @@ export default function AdultVault({
             Soul Over Surface: The Power of Pacing
           </h2>
           <p className="body-editorial text-white/75 text-sm mt-2 mx-auto">
-            The Intimacy Vault is reserved exclusively for verified adult couples (age 20+). Soren is built upon the timeless psychological laws of deep romantic connection, self-mastery, and sovereign boundaries.
+            The Intimacy Vault is reserved exclusively for verified adult couples (age 20+). Hlubia is built upon the timeless psychological laws of deep romantic connection, self-mastery, and sovereign boundaries.
           </p>
         </div>
 
@@ -510,7 +510,15 @@ export default function AdultVault({
                 />
                 <select
                   value={itemCategory}
-                  onChange={(e) => setItemCategory(e.target.value as any)}
+                  onChange={(e) =>
+                    setItemCategory(
+                      e.target.value as
+                        | "intimate_note"
+                        | "anniversary_vow"
+                        | "secret_surprise"
+                        | "confidential_photo"
+                    )
+                  }
                   className="glass-input px-3 py-2 text-xs rounded-xl"
                 >
                   <option value="intimate_note" className="bg-slate-900"> Intimate Note / Love Letter</option>

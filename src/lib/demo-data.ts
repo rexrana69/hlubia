@@ -6,7 +6,6 @@ export const DEMO_PARTNER_EMAIL = "maya.demo@hlubia.app";
 export const DEMO_USER: User = {
   email: DEMO_USER_EMAIL,
   name: "Aarav",
-  pass: "demo",
   birthday: "2003-06-14",
   realBirthday: "2003-06-14",
   age: 23,

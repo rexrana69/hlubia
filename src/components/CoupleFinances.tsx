@@ -3,6 +3,7 @@
 import React, { useState, useMemo } from "react";
 import type { CoupleExpense } from "../lib/store";
 import LuxurySelect from "./LuxurySelect";
+import { luxConfirm, toast } from "./LuxDialogs";
 import { BarChart3, CreditCard, Handshake, House, Leaf, Lightbulb, Package, Plane, Plus, Receipt, Search, ShoppingBag, Ticket, Users, Utensils } from "lucide-react";
 
 interface CoupleFinancesProps {
@@ -142,14 +143,14 @@ export default function CoupleFinances({
     setIsAddOpen(false);
   };
 
-  const handleSettleUp = () => {
+  const handleSettleUp = async () => {
     if (Math.abs(netBalance) < 0.01) return;
     const confirmMsg =
       netBalance > 0
         ? `Mark that ${partnerName || "Partner"} paid you back ${currency} ${netBalance.toFixed(2)}?`
         : `Mark that you paid ${partnerName || "Partner"} ${currency} ${Math.abs(netBalance).toFixed(2)}?`;
 
-    if (!confirm(confirmMsg)) return;
+    if (!(await luxConfirm(confirmMsg))) return;
 
     // Create an offsetting settlement transaction
     const isMePaying = netBalance < 0;
@@ -379,8 +380,11 @@ export default function CoupleFinances({
                     </div>
                   </div>
                   <button
-                    onClick={() => {
-                      if (confirm(`Delete "${exp.title}"?`)) onDeleteExpense(exp.id);
+                    onClick={async () => {
+                      if (await luxConfirm(`Delete "${exp.title}"?`)) {
+                        onDeleteExpense(exp.id);
+                        toast("Expense deleted");
+                      }
                     }}
                     className="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg hover:bg-rose-500/20 text-white/40 hover:text-rose-300 transition"
                     title="Delete expense"

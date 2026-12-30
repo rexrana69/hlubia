@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Flower2, Heart, HeartHandshake, Sparkles } from "lucide-react";
 import type { CoupleQuestionAnswer, CoupleMilestone, CoupleSyncAnswer } from "../lib/store";
+import { luxConfirm, toast } from "./LuxDialogs";
 
 interface CoupleGamesProps {
   userEmail: string;
@@ -318,9 +319,15 @@ export default function CoupleGames({
     ? [...milestones].sort((a, b) => a.date.localeCompare(b.date))[0]
     : null;
 
+  const [nowMs, setNowMs] = useState(0);
+  useEffect(() => {
+    const t = window.setTimeout(() => setNowMs(Date.now()), 0);
+    return () => window.clearTimeout(t);
+  }, []);
+
   let daysTogether: number | null = null;
-  if (earliestMilestone) {
-    const diffTime = Math.abs(Date.now() - new Date(earliestMilestone.date).getTime());
+  if (earliestMilestone && nowMs > 0) {
+    const diffTime = Math.abs(nowMs - new Date(earliestMilestone.date).getTime());
     daysTogether = Math.floor(diffTime / (1000 * 60 * 60 * 24));
   }
 
@@ -771,8 +778,11 @@ export default function CoupleGames({
                           {cat.icon}
                         </span>
                         <button
-                          onClick={() => {
-                            if (confirm(`Remove "${m.title}"?`)) onDeleteMilestone(m.id);
+                          onClick={async () => {
+                            if (await luxConfirm(`Remove "${m.title}"?`)) {
+                              onDeleteMilestone(m.id);
+                              toast("Milestone removed");
+                            }
                           }}
                           className="text-white/30 hover:text-rose-400 text-xs p-1"
                         >
@@ -860,7 +870,7 @@ export default function CoupleGames({
                   <label className="text-xs text-white/80 block mb-1">Category</label>
                   <select
                     value={mCategory}
-                    onChange={(e) => setMCategory(e.target.value as any)}
+                    onChange={(e) => setMCategory(e.target.value as CoupleMilestone["category"])}
                     className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-white/20 text-white text-sm"
                   >
                     {MILESTONE_CATEGORIES.map((c) => (

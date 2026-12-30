@@ -6,6 +6,7 @@ import {
 } from "@/lib/calendar";
 import { CalendarTask, User } from "@/lib/store";
 import { parseNaturalLanguageEvent } from "@/lib/nlp-calendar";
+import { toast } from "@/components/LuxDialogs";
 
 export type ViewMode = "day" | "threeDay" | "week" | "month" | "agenda";
 
@@ -102,6 +103,37 @@ export default function ModernCalendar({
   }, []);
 
   // Hotkeys: T (today), D, W, M, A (views), J/K (prev/next), Cmd+K (palette), Cmd+Z (undo)
+  const navigatePeriod = useCallback(
+    (direction: number) => {
+      setCurrentDate((prev) => {
+        const d = new Date(prev);
+        if (view === "day") d.setDate(d.getDate() + direction);
+        else if (view === "threeDay") d.setDate(d.getDate() + direction * 3);
+        else if (view === "week") d.setDate(d.getDate() + direction * 7);
+        else if (view === "month") d.setMonth(d.getMonth() + direction);
+        else d.setDate(d.getDate() + direction * 7);
+        return d;
+      });
+    },
+    [view]
+  );
+
+  const handleUndo = useCallback(() => {
+    if (undoStack.length === 0) return;
+    const last = undoStack[undoStack.length - 1];
+    setUndoStack((prev) => prev.slice(0, -1));
+
+    if (last.type === "add_event") {
+      onDeleteEvent(last.event.id);
+    } else if (last.type === "delete_event") {
+      onSaveEvent(last.event);
+    } else if (last.type === "add_task") {
+      onDeleteTask(last.task.id);
+    } else if (last.type === "delete_task") {
+      onSaveTask(last.task);
+    }
+  }, [undoStack, onDeleteEvent, onSaveEvent, onDeleteTask, onSaveTask]);
+
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
@@ -165,35 +197,7 @@ export default function ModernCalendar({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [view, currentDate, undoStack]);
-
-  const navigatePeriod = (direction: number) => {
-    setCurrentDate((prev) => {
-      const d = new Date(prev);
-      if (view === "day") d.setDate(d.getDate() + direction);
-      else if (view === "threeDay") d.setDate(d.getDate() + direction * 3);
-      else if (view === "week") d.setDate(d.getDate() + direction * 7);
-      else if (view === "month") d.setMonth(d.getMonth() + direction);
-      else d.setDate(d.getDate() + direction * 7);
-      return d;
-    });
-  };
-
-  const handleUndo = () => {
-    if (undoStack.length === 0) return;
-    const last = undoStack[undoStack.length - 1];
-    setUndoStack((prev) => prev.slice(0, -1));
-
-    if (last.type === "add_event") {
-      onDeleteEvent(last.event.id);
-    } else if (last.type === "delete_event") {
-      onSaveEvent(last.event);
-    } else if (last.type === "add_task") {
-      onDeleteTask(last.task.id);
-    } else if (last.type === "delete_task") {
-      onSaveTask(last.task);
-    }
-  };
+  }, [navigatePeriod, handleUndo]);
 
   // NLP Quick Add Form Submission
   const handleNlpSubmit = (e: React.FormEvent) => {
@@ -240,9 +244,13 @@ export default function ModernCalendar({
   };
 
   // Convert Task to Scheduled Calendar Event (Time-Blocking)
-  const scheduleTask = (task: CalendarTask, dateStr: string, timeStr = "11:00") => {
+  const scheduleTask = useCallback((task: CalendarTask, dateStr: string, timeStr = "11:00") => {
+    const uid =
+      typeof crypto !== "undefined" && "randomUUID" in crypto
+        ? crypto.randomUUID().slice(0, 8)
+        : task.id;
     const newEv: EventItem = {
-      id: "ev-tb-" + Date.now(),
+      id: `ev-tb-${uid}`,
       title: `[Task] ${task.title}`,
       date: dateStr,
       time: timeStr,
@@ -255,20 +263,20 @@ export default function ModernCalendar({
     };
     onSaveEvent(newEv);
     onDeleteTask(task.id);
-  };
+  }, [me.email, onDeleteTask, onSaveEvent]);
 
   // Auto-Rollover Overdue Uncompleted Tasks
   const handleAutoRollover = () => {
     const today = todayKey();
     const overdueEvents = events.filter((e) => e.cat === "task" && !e.done && e.date < today);
     if (overdueEvents.length === 0) {
-      alert("No overdue uncompleted tasks found.");
+      toast("No overdue uncompleted tasks found.", "warn");
       return;
     }
     overdueEvents.forEach((e) => {
       onSaveEvent({ ...e, date: today, time: "10:00" });
     });
-    alert(`Rolled over ${overdueEvents.length} overdue task(s) to today!`);
+    toast(`Rolled over ${overdueEvents.length} overdue task(s) to today!`);
   };
 
   // Filtered Events

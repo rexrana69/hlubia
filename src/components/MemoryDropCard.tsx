@@ -15,6 +15,7 @@ interface MemoryDropCardProps {
   loveScore: number;
   memoriesCount: number;
   placesCount: number;
+  diaryCount?: number;
   myVibe?: { text: string };
   partnerVibe?: { text: string };
   onCopyInviteLink?: () => void;
@@ -41,16 +42,23 @@ export default function MemoryDropCard({
   loveScore,
   memoriesCount,
   placesCount,
+  diaryCount = 0,
   myVibe,
   partnerVibe,
   onCopyInviteLink,
 }: MemoryDropCardProps) {
   const [format, setFormat] = useState<"story" | "square">("story");
+  const [cardMode, setCardMode] = useState<"monthly" | "weekly">("monthly");
   const [sharing, setSharing] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const pLabel = partnerName || (relationshipType === "bestie" ? "Best Friend" : "My Person");
-  const shareUrl = `https://soren-alpha.vercel.app/?join=${encodeURIComponent(coupleCode)}&from=${encodeURIComponent(myName)}`;
+  const appUrl =
+    typeof window !== "undefined"
+      ? window.location.origin
+      : process.env.NEXT_PUBLIC_APP_URL || "https://soren-alpha.vercel.app";
+  const shareUrl = `${appUrl}/?join=${encodeURIComponent(coupleCode)}&from=${encodeURIComponent(myName)}`;
+  const displayHost = appUrl.replace(/^https?:\/\//, "");
 
   useEffect(() => {
     if (!isOpen) return;
@@ -99,7 +107,13 @@ export default function MemoryDropCard({
     const hy = padY + (format === "story" ? 105 : 70);
     ctx.fillStyle = "#E7A0B6";
     ctx.font = "600 24px sans-serif";
-    ctx.fillText(`MEMORY DROP  ·  ${hDate.monthName.toUpperCase()}`, W / 2, hy);
+    ctx.fillText(
+      cardMode === "weekly"
+        ? `WEEKLY WRAPPED  ·  ${hDate.monthName.toUpperCase()}`
+        : `MEMORY DROP  ·  ${hDate.monthName.toUpperCase()}`,
+      W / 2,
+      hy
+    );
 
     // Wordmark
     ctx.fillStyle = "#F3D7A1";
@@ -142,7 +156,7 @@ export default function MemoryDropCard({
     const sx = W / 2 - (tileW * 3 + gap * 2) / 2;
     [
       { label: "BOND SCORE", val: `${loveScore}%` },
-      { label: "MEMORIES", val: String(memoriesCount) },
+      { label: cardMode === "weekly" ? "CHECK-INS" : "MEMORIES", val: String(cardMode === "weekly" ? diaryCount : memoriesCount) },
       { label: "MAP PINS", val: String(placesCount) },
     ].forEach((s, i) => {
       const tx = sx + i * (tileW + gap);
@@ -187,8 +201,8 @@ export default function MemoryDropCard({
     ctx.fillText("Private chats & documents stay locked inside Hlubia", W / 2, fy - 42);
     ctx.fillStyle = "#F3D7A1";
     ctx.font = "600 28px sans-serif";
-    ctx.fillText("soren-alpha.vercel.app", W / 2, fy);
-  }, [isOpen, format, myName, pLabel, relationshipType, streakCount, loveScore, memoriesCount, placesCount, myVibe, partnerVibe]);
+    ctx.fillText(displayHost, W / 2, fy);
+  }, [isOpen, format, cardMode, myName, pLabel, relationshipType, streakCount, loveScore, memoriesCount, diaryCount, placesCount, myVibe, partnerVibe, displayHost]);
 
   if (!isOpen) return null;
 
@@ -242,7 +256,9 @@ export default function MemoryDropCard({
       >
         <div className="flex items-center justify-between pb-2 border-b border-white/[0.08]">
           <div>
-            <h3 className="font-serif text-2xl text-[#F3D7A1]">Memory Drop</h3>
+            <h3 className="font-serif text-2xl text-[#F3D7A1]">
+              {cardMode === "weekly" ? "Weekly Wrapped" : "Memory Drop"}
+            </h3>
             <p className="text-[11px] text-[#F6EFE6]/55">Shareable recap · zero private chats exposed</p>
           </div>
           <button onClick={onClose} className="p-1 text-[#F6EFE6]/60 hover:text-[#F6EFE6] cursor-pointer">
@@ -250,25 +266,47 @@ export default function MemoryDropCard({
           </button>
         </div>
 
-        <div className="flex gap-1.5 bg-[#0A0714]/60 p-1 rounded-xl border border-white/[0.06] text-xs">
-          <button
-            type="button"
-            onClick={() => setFormat("story")}
-            className={`flex-1 py-1.5 rounded-lg font-medium transition cursor-pointer ${
-              format === "story" ? "bg-[#3A2148] text-[#F3D7A1]" : "text-[#F6EFE6]/55"
-            }`}
-          >
-            9:16 Story
-          </button>
-          <button
-            type="button"
-            onClick={() => setFormat("square")}
-            className={`flex-1 py-1.5 rounded-lg font-medium transition cursor-pointer ${
-              format === "square" ? "bg-[#3A2148] text-[#F3D7A1]" : "text-[#F6EFE6]/55"
-            }`}
-          >
-            1:1 Post
-          </button>
+        <div className="grid grid-cols-2 gap-2">
+          <div className="flex gap-1 bg-[#0A0714]/60 p-1 rounded-xl border border-white/[0.06] text-xs">
+            <button
+              type="button"
+              onClick={() => setCardMode("monthly")}
+              className={`flex-1 py-1.5 rounded-lg font-medium transition cursor-pointer ${
+                cardMode === "monthly" ? "bg-[#3A2148] text-[#F3D7A1]" : "text-[#F6EFE6]/55"
+              }`}
+            >
+              Monthly
+            </button>
+            <button
+              type="button"
+              onClick={() => setCardMode("weekly")}
+              className={`flex-1 py-1.5 rounded-lg font-medium transition cursor-pointer ${
+                cardMode === "weekly" ? "bg-[#3A2148] text-[#F3D7A1]" : "text-[#F6EFE6]/55"
+              }`}
+            >
+              Weekly
+            </button>
+          </div>
+          <div className="flex gap-1 bg-[#0A0714]/60 p-1 rounded-xl border border-white/[0.06] text-xs">
+            <button
+              type="button"
+              onClick={() => setFormat("story")}
+              className={`flex-1 py-1.5 rounded-lg font-medium transition cursor-pointer ${
+                format === "story" ? "bg-[#3A2148] text-[#F3D7A1]" : "text-[#F6EFE6]/55"
+              }`}
+            >
+              9:16
+            </button>
+            <button
+              type="button"
+              onClick={() => setFormat("square")}
+              className={`flex-1 py-1.5 rounded-lg font-medium transition cursor-pointer ${
+                format === "square" ? "bg-[#3A2148] text-[#F3D7A1]" : "text-[#F6EFE6]/55"
+              }`}
+            >
+              1:1
+            </button>
+          </div>
         </div>
 
         <div className="flex justify-center bg-[#0A0714]/50 rounded-2xl p-3 border border-white/[0.06]">

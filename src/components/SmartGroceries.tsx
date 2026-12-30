@@ -3,6 +3,7 @@
 import React, { useState, useMemo } from "react";
 import type { CoupleShoppingItem } from "../lib/store";
 import LuxurySelect from "./LuxurySelect";
+import { luxConfirm, toast } from "./LuxDialogs";
 import { Cookie, CupSoda, Leaf, Milk, Package, SprayCan, Wheat } from "lucide-react";
 
 interface SmartGroceriesProps {
@@ -122,7 +123,7 @@ export default function SmartGroceries({
       };
       onSaveItem(item);
     });
-    alert(`Added ${recipe.ingredients.length} ingredients for "${recipe.name}" to your shopping list! `);
+    toast(`Added ${recipe.ingredients.length} ingredients for "${recipe.name}" to your shopping list.`);
   };
 
   return (
@@ -147,8 +148,11 @@ export default function SmartGroceries({
           </button>
           {completedItems.length > 0 && (
             <button
-              onClick={() => {
-                if (confirm(`Remove ${completedItems.length} purchased items?`)) onClearCompleted();
+              onClick={async () => {
+                if (await luxConfirm(`Remove ${completedItems.length} purchased items?`)) {
+                  onClearCompleted();
+                  toast("Cleared purchased items");
+                }
               }}
               className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-rose-500/20 text-white/70 hover:text-rose-200 border border-white/20 text-xs font-semibold transition"
             >

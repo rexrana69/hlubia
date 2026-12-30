@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import type { CoupleMemory } from "../lib/store";
 import LuxurySelect from "./LuxurySelect";
+import { luxConfirm, toast } from "./LuxDialogs";
 import { Cake, Camera, Cherry, Flower2, Heart, Mail, Music2, Sparkles, Star, X } from "lucide-react";
 
 interface AestheticScrapbookProps {
@@ -242,8 +243,11 @@ export default function AestheticScrapbook({
                       </button>
 
                       <button
-                        onClick={() => {
-                          if (confirm("Remove this memory card?")) onDeleteMemory(mem.id);
+                        onClick={async () => {
+                          if (await luxConfirm("Remove this memory card?")) {
+                            onDeleteMemory(mem.id);
+                            toast("Memory removed");
+                          }
                         }}
                         className="text-gray-300 hover:text-rose-600 transition"
                         title="Delete photo"
