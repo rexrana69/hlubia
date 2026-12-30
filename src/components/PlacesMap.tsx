@@ -339,12 +339,40 @@ export default function PlacesMap({
 
       L.control.zoom({ position: "bottomright" }).addTo(map);
 
-      // CartoDB Dark Matter tiles matching Candlelight #0A0714 ink
-      L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
-        attribution: "&copy; CARTO &middot; OpenStreetMap",
-        maxZoom: 19,
-        subdomains: "abcd",
-      }).addTo(map);
+      // Esri Dark Gray Canvas (keyless, fast CDN) matching Candlelight #0A0714 ink
+      const esriBase = L.tileLayer(
+        "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",
+        {
+          attribution: "Tiles &copy; Esri &middot; OpenStreetMap contributors",
+          maxNativeZoom: 16,
+          maxZoom: 19,
+        }
+      ).addTo(map);
+
+      const esriLabels = L.tileLayer(
+        "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}",
+        {
+          maxNativeZoom: 16,
+          maxZoom: 19,
+        }
+      ).addTo(map);
+
+      // Automatic fallback to keyless OpenStreetMap if Esri tiles fail on a user's network
+      let tileErrors = 0;
+      let fallbackActive = false;
+      esriBase.on("tileerror", () => {
+        tileErrors += 1;
+        if (!fallbackActive && tileErrors >= 3) {
+          fallbackActive = true;
+          map.removeLayer(esriBase);
+          map.removeLayer(esriLabels);
+          L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+            attribution: "&copy; OpenStreetMap contributors",
+            maxZoom: 19,
+            className: "hlubia-osm-fallback",
+          }).addTo(map);
+        }
+      });
 
       map.on("click", (e: LeafletNS.LeafletMouseEvent) => {
         const lat = Number(e.latlng.lat.toFixed(5));
@@ -357,6 +385,15 @@ export default function PlacesMap({
       });
 
       mapInstanceRef.current = map;
+      // Ensure mobile layout / animated wrapper settles without clipping tile panes
+      const t1 = window.setTimeout(() => map.invalidateSize({ animate: false }), 120);
+      const t2 = window.setTimeout(() => map.invalidateSize({ animate: false }), 480);
+      const ro =
+        typeof ResizeObserver !== "undefined" && mapContainerRef.current
+          ? new ResizeObserver(() => map.invalidateSize({ animate: false }))
+          : null;
+      if (ro && mapContainerRef.current) ro.observe(mapContainerRef.current);
+
       if (
         syncMapMarkers(L, map, markersRef, filteredPlaces, null, true, (place) => {
           setActivePlaceId(place.id);
@@ -365,12 +402,22 @@ export default function PlacesMap({
       ) {
         hasFittedRef.current = true;
       }
+
+      return () => {
+        window.clearTimeout(t1);
+        window.clearTimeout(t2);
+        ro?.disconnect();
+      };
     }
 
-    initMap();
+    let cleanupInner: (() => void) | undefined;
+    void initMap().then((fn) => {
+      cleanupInner = fn;
+    });
 
     return () => {
       isMounted = false;
+      cleanupInner?.();
       if (mapInstanceRef.current) {
         mapInstanceRef.current.remove();
         mapInstanceRef.current = null;

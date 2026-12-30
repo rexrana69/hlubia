@@ -598,6 +598,10 @@ input[type="date"] {
   border: none;
 }
 
+.hlubia-osm-fallback {
+  filter: invert(94%) hue-rotate(190deg) brightness(88%) contrast(90%) saturate(65%);
+}
+
 .leaflet-popup-content-wrapper {
   background: rgba(23, 18, 51, 0.96);
   color: var(--hd-paper);
