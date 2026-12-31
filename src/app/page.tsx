@@ -41,8 +41,6 @@ import {
   coupleData,
   getUser,
   isVipOrCreator,
-  joinInviteCode,
-  lookupInviteCode,
   makeCode,
   onAuthChange,
   privateMode,
@@ -88,7 +86,7 @@ import AdultVault from "@/components/AdultVault";
 import HlubiaCalendar from "@/components/HlubiaCalendar";
 import MemoryDropCard from "@/components/MemoryDropCard";
 import WealthGoalTracker from "@/components/WealthGoalTracker";
-import LuxDialogs, { luxConfirm, toast } from "@/components/LuxDialogs";
+import LuxDialogs, { toast } from "@/components/LuxDialogs";
 import ChatTab from "@/components/hub/ChatTab";
 import CalendarLegacyTab from "@/components/hub/CalendarTab";
 import LauncherSheet, { type LauncherTabDef } from "@/components/hub/LauncherSheet";
@@ -744,10 +742,6 @@ export default function HlubiaApp() {
       setAuthErr("Please confirm that you are at least 15 years old and accept the Terms & Privacy Policy.");
       return;
     }
-    if (f.birthday !== f.realBirthday) {
-      const ok = await luxConfirm("You entered two different birthdays. Continue using REAL birthday for numerology?");
-      if (!ok) return;
-    }
     setBusy(true);
     try {
       const hasJoin = f.codeOpt === "paste" && f.code.trim().length > 0;
@@ -755,28 +749,16 @@ export default function HlubiaApp() {
         setAuthErr("Hlubia is private right now. Paste an invite code from your person or ask the creator to add you.");
         return;
       }
-      let code = makeCode();
-      let partnerEmail: string | null = null;
-      let partnerUid: string | null = null;
-      if (hasJoin) {
-        const found = await lookupInviteCode(f.code);
-        if (!found) {
-          setAuthErr("Invite code not found (needs internet). Ask your person for the exact code or choose Create new.");
-          return;
-        }
-        code = found.code;
-        partnerEmail = found.ownerEmail;
-        partnerUid = found.ownerUid;
-      }
+      const code = makeCode();
       const created = await signUp(f.email, f.pass, {
         name: f.name,
         birthday: f.birthday,
         realBirthday: f.realBirthday,
         age,
         coupleCode: code,
-        partnerEmail,
-        partnerUid,
-        linkCount: partnerEmail ? 1 : 0,
+        partnerEmail: null,
+        partnerUid: null,
+        linkCount: 0,
         createdAt: Date.now(),
         region: f.region,
         language: f.language,
@@ -784,17 +766,12 @@ export default function HlubiaApp() {
         gender: f.gender,
         relationshipType: relationshipMode,
         trackers: f.gender === "male" ? { [encodeEmail(f.email.toLowerCase())]: emptyTracker() } : {},
-      });
-      if (hasJoin && partnerUid) {
-        try {
-          await joinInviteCode(code, created);
-        } catch {}
-      }
+      }, hasJoin ? f.code.trim() : undefined);
       setSession(created.email);
       setMe(created);
-      setupCoupleListener(code);
-      await saveCouple(code, coupleData(code));
-      setData({ ...coupleData(code) });
+      setupCoupleListener(created.coupleCode);
+      await saveCouple(created.coupleCode, coupleData(created.coupleCode));
+      setData({ ...coupleData(created.coupleCode) });
     } catch (e) {
       setAuthErr(fbErr(e));
     } finally {
@@ -842,7 +819,7 @@ export default function HlubiaApp() {
 
   if (!me) {
     return (
-      <div className="min-h-screen flex items-center justify-center p-4 pb-32 sm:pb-4">
+      <div className="min-h-screen flex items-center justify-center p-4 pb-36 sm:pb-24">
         <LuxDialogs />
         {showEntrance && <Entrance3D onEnter={handleEnterEntrance} onTryDemo={startDemoMode} invitedFrom={invitedFrom} />}
         <HlubiaScene mood={MOOD_THEMES.loving.primary} themeId={currentTheme} variant="room" />
@@ -851,14 +828,22 @@ export default function HlubiaApp() {
         <div className="relative glass anim-rise w-full max-w-md rounded-[26px] px-7 py-8 mt-16">
           {invitedFrom && (
             <div className="mb-4 rounded-xl bg-[#3A2148]/70 border border-[#E7A0B6]/35 px-3.5 py-2.5 text-center text-xs text-[#F6EFE6]">
-              <span className="font-semibold text-[#F3D7A1]">{invitedFrom}</span> invited you into Hlubia.
+              <span className="font-semibold text-[#F3D7A1]">{invitedFrom}</span> saved you a seat. Private room for two — about 30 seconds to join.
             </div>
           )}
           <div className="text-center mb-6">
             <h1 className="heading-section text-3xl text-[#F3D7A1]">
-              {mode === "register" ? "Create your space" : "Welcome back"}
+              {mode === "register"
+                ? invitedFrom
+                  ? "Join their room"
+                  : "Create your room"
+                : "Welcome back"}
             </h1>
-            <p className="text-sm text-[#F6EFE6]/65 mt-1.5 body-editorial mx-auto">{APP_TAGLINE}</p>
+            <p className="text-sm text-[#F6EFE6]/65 mt-1.5 body-editorial mx-auto">
+              {invitedFrom
+                ? "Name, email, password, birthday. Chat stays free."
+                : "A private room for two. No feed. No followers."}
+            </p>
             <p className="text-xs text-[#F6EFE6]/65 mt-2">
               {mode === "register" ? "Already have a room?" : "New to Hlubia?"}{" "}
               <button type="button" onClick={() => { setMode(mode === "register" ? "login" : "register"); setAuthErr(""); }} className="text-[#E7A0B6] link-underline font-medium cursor-pointer">
@@ -873,47 +858,46 @@ export default function HlubiaApp() {
               <input placeholder="Email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} className="glass-input w-full px-4 py-2.5" />
               <input placeholder="Password (6+ chars)" type="password" value={f.pass} onChange={(e) => setF({ ...f, pass: e.target.value })} className="glass-input w-full px-4 py-2.5" />
 
-              <div className="grid grid-cols-2 gap-3 pt-1">
-                <label className="block text-[11px] font-bold text-white/80">
-                  Birthday
-                  <input type="date" value={f.birthday} onChange={(e) => setF({ ...f, birthday: e.target.value })} className="glass-input w-full px-3 py-2 mt-1" />
-                </label>
-                <label className="block text-[11px] font-bold text-white/80">
-                  Real birthday
-                  <input type="date" value={f.realBirthday} onChange={(e) => setF({ ...f, realBirthday: e.target.value })} className="glass-input w-full px-3 py-2 mt-1" />
-                </label>
-              </div>
+              <label className="block text-[11px] font-bold text-white/80">
+                Birthday <span className="font-normal text-white/50">(15+ required)</span>
+                <input
+                  type="date"
+                  value={f.realBirthday}
+                  onChange={(e) => setF({ ...f, realBirthday: e.target.value, birthday: e.target.value })}
+                  className="glass-input w-full px-3 py-2 mt-1"
+                />
+              </label>
 
-              <div className="grid grid-cols-2 gap-3">
-                <select value={f.region} onChange={(e) => setF({ ...f, region: e.target.value })} className="w-full px-3 py-2.5 text-sm">
-                  {["Nepal", "India", "China", "EU", "All"].map((r) => <option key={r}>{r}</option>)}
-                </select>
-                <select value={f.language} onChange={(e) => setF({ ...f, language: e.target.value })} className="w-full px-3 py-2.5 text-sm">
-                  {["Nepali-English", "Hindi-English", "Malay-English", "Vietnamese-English", "Chinese-English", "English"].map((r) => <option key={r}>{r}</option>)}
-                </select>
-              </div>
-
-              <div>
-                <div className="text-[11px] font-semibold text-[#F6EFE6]/75 mb-1">Space type</div>
-                <div className="grid grid-cols-2 gap-2 mb-2.5">
-                  <button type="button" onClick={() => setRelationshipMode("partner")} className={`py-2 text-xs font-medium rounded-lg border cursor-pointer ${relationshipMode === "partner" ? "tabpill-active" : "tabpill"}`}>Partner</button>
-                  <button type="button" onClick={() => setRelationshipMode("bestie")} className={`py-2 text-xs font-medium rounded-lg border cursor-pointer ${relationshipMode === "bestie" ? "tabpill-active" : "tabpill"}`}>Best Friends</button>
+              {!invitedFrom && (
+                <div>
+                  <div className="text-[11px] font-semibold text-[#F6EFE6]/75 mb-1">Space type</div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button type="button" onClick={() => setRelationshipMode("partner")} className={`py-2 text-xs font-medium rounded-lg border cursor-pointer ${relationshipMode === "partner" ? "tabpill-active" : "tabpill"}`}>Partner</button>
+                    <button type="button" onClick={() => setRelationshipMode("bestie")} className={`py-2 text-xs font-medium rounded-lg border cursor-pointer ${relationshipMode === "bestie" ? "tabpill-active" : "tabpill"}`}>Best Friends</button>
+                  </div>
                 </div>
-                <div className="text-[11px] font-semibold text-[#F6EFE6]/75 mb-1">I am a</div>
-                <div className="grid grid-cols-2 gap-2">
-                  {(["male", "female"] as const).map((g) => (
-                    <button type="button" key={g} onClick={() => setF({ ...f, gender: g })} className={`py-2 text-xs font-semibold rounded-lg border cursor-pointer ${f.gender === g ? "tabpill-active" : "tabpill"}`}>
-                      {g === "male" ? "Man / Boy" : "Woman / Girl"}
-                    </button>
-                  ))}
-                </div>
-              </div>
+              )}
 
               <div className="glass-soft rounded-xl p-3">
-                <div className="text-xs font-semibold mb-1.5 text-[#F6EFE6]/90">Link with your person? <span className="font-normal text-[#F6EFE6]/50">(optional)</span></div>
-                <label className="text-xs flex gap-2 items-center py-0.5"><input type="radio" checked={f.codeOpt === "create"} onChange={() => setF({ ...f, codeOpt: "create" })} /> Create new code</label>
-                <label className="text-xs flex gap-2 items-center py-0.5"><input type="radio" checked={f.codeOpt === "paste"} onChange={() => setF({ ...f, codeOpt: "paste" })} /> Paste invite code</label>
-                {f.codeOpt === "paste" && <input placeholder="HLUBIA-XXXXX" value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} className="glass-input w-full px-3 py-2 mt-1.5" />}
+                <div className="text-xs font-semibold mb-1.5 text-[#F6EFE6]/90">
+                  {invitedFrom ? "Invite code ready" : "Link with your person?"}{" "}
+                  {!invitedFrom && <span className="font-normal text-[#F6EFE6]/50">(optional)</span>}
+                </div>
+                {!invitedFrom && (
+                  <>
+                    <label className="text-xs flex gap-2 items-center py-0.5"><input type="radio" checked={f.codeOpt === "create"} onChange={() => setF({ ...f, codeOpt: "create" })} /> Create new code</label>
+                    <label className="text-xs flex gap-2 items-center py-0.5"><input type="radio" checked={f.codeOpt === "paste"} onChange={() => setF({ ...f, codeOpt: "paste" })} /> Paste invite code</label>
+                  </>
+                )}
+                {(invitedFrom || f.codeOpt === "paste") && (
+                  <input
+                    placeholder="HLUBIA-XXXXX"
+                    value={f.code}
+                    onChange={(e) => setF({ ...f, code: e.target.value, codeOpt: "paste" })}
+                    className="glass-input w-full px-3 py-2 mt-1.5"
+                    readOnly={Boolean(invitedFrom)}
+                  />
+                )}
               </div>
 
               {/* Age & COPPA Consent Checkbox — unchanged per user request */}
@@ -930,7 +914,7 @@ export default function HlubiaApp() {
               </div>
 
               <button type="button" onClick={() => void doRegister()} disabled={busy} className="btn-grad w-full py-3.5 text-sm disabled:opacity-50 cursor-pointer">
-                {busy ? "Creating…" : "Create My Space"}
+                {busy ? "Joining…" : invitedFrom ? "Join room" : "Create my room"}
               </button>
             </div>
           ) : (
@@ -968,7 +952,8 @@ export default function HlubiaApp() {
     );
   }
 
-  const locked = isDemoMode ? false : !canUseApp(me);
+  const FREE_TABS = new Set<Tab>(["chat", "calendar", "couple", "pay"]);
+  const locked = isDemoMode ? false : !canUseApp(me) && !FREE_TABS.has(tab);
   const refresh = async () => {
     if (isDemoMode) return;
     const u = await getUser(me.email, me.uid);

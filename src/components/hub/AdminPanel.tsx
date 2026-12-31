@@ -21,9 +21,12 @@ import {
   removeInvite,
   setSlots,
   slots,
+  saveSponsoredSpots,
+  sponsoredSpots,
   type BundleClaimRecord,
   type PaymentRequestRecord,
   type Slot,
+  type SponsoredSpot,
   type User,
 } from "@/lib/store";
 import { toast } from "@/components/LuxDialogs";
@@ -45,6 +48,15 @@ export default function AdminPanel({ me, onRefresh }: { me: User; onRefresh: () 
   const [list, setList] = useState<string[]>(invites());
   const [pairSlots, setPairSlots] = useState<Slot[]>(slots());
   const [drafts, setDrafts] = useState<Slot[]>(slots());
+  const [spots, setSpots] = useState<SponsoredSpot[]>(() => sponsoredSpots());
+  const [spotDraft, setSpotDraft] = useState({
+    title: "",
+    city: "Kathmandu",
+    lat: "27.7172",
+    lng: "85.3240",
+    promoCode: "HLUBIA2",
+    note: "",
+  });
   const [requests, setRequests] = useState<PaymentRequestRecord[]>(allPaymentRequests());
   const [claims, setClaims] = useState<Record<string, BundleClaimRecord>>(allBundleClaims());
   const [rejectNote, setRejectNote] = useState<Record<string, string>>({});
@@ -64,6 +76,7 @@ export default function AdminPanel({ me, onRefresh }: { me: User; onRefresh: () 
       setPaidCount(
         Object.values(allEntitlements()).filter((e) => e.paid && e.payType !== "free").length
       );
+      setSpots(sponsoredSpots());
     };
     const evts = [
       "soren-invites-updated",
@@ -71,6 +84,7 @@ export default function AdminPanel({ me, onRefresh }: { me: User; onRefresh: () 
       "soren-slots-updated",
       "soren-users-updated",
       "hlubia-payments-requests-updated",
+      "hlubia-spots-updated",
     ];
     evts.forEach((e) => window.addEventListener(e, sync));
     return () => evts.forEach((e) => window.removeEventListener(e, sync));
@@ -148,6 +162,44 @@ export default function AdminPanel({ me, onRefresh }: { me: User; onRefresh: () 
       toast("Payment request rejected");
     } catch (e) {
       toast(e instanceof Error ? e.message : "Reject failed", "warn");
+    }
+  };
+
+  const addSpot = async () => {
+    const lat = Number(spotDraft.lat);
+    const lng = Number(spotDraft.lng);
+    const title = spotDraft.title.trim();
+    const city = spotDraft.city.trim();
+    const promoCode = spotDraft.promoCode.trim().toUpperCase();
+    const note = spotDraft.note.trim();
+    if (!title || !city || !spotDraft.lat.trim() || !spotDraft.lng.trim() || !Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+      toast("Add a name and city, with latitude from -90 to 90 and longitude from -180 to 180.", "warn");
+      return;
+    }
+    if (title.length > 100 || city.length > 80 || promoCode.length > 32 || note.length > 240 || (promoCode && !/^[A-Z0-9_-]+$/.test(promoCode))) {
+      toast("Keep the spot text within its limits and use letters or numbers in the promo code.", "warn");
+      return;
+    }
+    const next: SponsoredSpot[] = [
+      ...spots,
+      {
+        id: `sp_${Date.now()}`,
+        title,
+        city,
+        lat,
+        lng,
+        promoCode,
+        note,
+        active: true,
+      },
+    ];
+    try {
+      await saveSponsoredSpots(next);
+      setSpots(next);
+      setSpotDraft({ ...spotDraft, title: "", note: "" });
+      toast("Sponsored spot saved");
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Could not save spot", "warn");
     }
   };
 
@@ -345,6 +397,46 @@ export default function AdminPanel({ me, onRefresh }: { me: User; onRefresh: () 
         </div>
         <div className="text-[11px] text-[#F6EFE6]/55 break-words pt-1">
           Free VIP emails ({list.length}): {list.join(", ")}
+        </div>
+      </section>
+
+      <section className="rounded-2xl bg-[#0A0714]/50 border border-white/[0.08] p-4 space-y-3">
+        <h3 className="text-sm font-semibold text-[#F3D7A1]">Sponsored Date Spots</h3>
+        <p className="text-[11px] text-[#F6EFE6]/55">
+          Shown on the map only when the city or the current view matches. Labeled Sponsored. No background location.
+        </p>
+        <div className="grid sm:grid-cols-2 gap-2">
+          <input value={spotDraft.title} onChange={(e) => setSpotDraft({ ...spotDraft, title: e.target.value })} placeholder="Cafe name" className="glass-input px-3 py-2 text-xs" />
+          <input value={spotDraft.city} onChange={(e) => setSpotDraft({ ...spotDraft, city: e.target.value })} placeholder="City" className="glass-input px-3 py-2 text-xs" />
+          <input value={spotDraft.lat} onChange={(e) => setSpotDraft({ ...spotDraft, lat: e.target.value })} placeholder="Latitude" className="glass-input px-3 py-2 text-xs" />
+          <input value={spotDraft.lng} onChange={(e) => setSpotDraft({ ...spotDraft, lng: e.target.value })} placeholder="Longitude" className="glass-input px-3 py-2 text-xs" />
+          <input value={spotDraft.promoCode} onChange={(e) => setSpotDraft({ ...spotDraft, promoCode: e.target.value })} placeholder="Promo code (HLUBIA2)" className="glass-input px-3 py-2 text-xs" />
+          <input value={spotDraft.note} onChange={(e) => setSpotDraft({ ...spotDraft, note: e.target.value })} placeholder="Note" className="glass-input px-3 py-2 text-xs" />
+        </div>
+        <button type="button" onClick={() => void addSpot()} className="px-3 py-1.5 rounded-lg bg-[#E7A0B6] text-[#0A0714] text-xs font-semibold cursor-pointer">
+          Add sponsored spot
+        </button>
+        <div className="space-y-1.5">
+          {spots.length === 0 && <p className="text-xs text-[#F6EFE6]/45">No sponsored spots yet.</p>}
+          {spots.map((spot) => (
+            <div key={spot.id} className="flex items-center justify-between gap-2 text-xs rounded-lg bg-[#171233] border border-white/[0.06] px-3 py-2">
+              <span>
+                <span className="text-[10px] uppercase tracking-wide text-[#E7A0B6]">Sponsored</span>{" "}
+                {spot.title} · {spot.city} · <span className="font-mono text-[#F3D7A1]">{spot.promoCode}</span>
+              </span>
+              <button
+                type="button"
+                className="text-[#F6EFE6]/60 hover:text-[#F6EFE6] cursor-pointer"
+                onClick={() => {
+                  const next = spots.map((s) => (s.id === spot.id ? { ...s, active: !s.active } : s));
+                  setSpots(next);
+                  void saveSponsoredSpots(next);
+                }}
+              >
+                {spot.active ? "Hide" : "Show"}
+              </button>
+            </div>
+          ))}
         </div>
       </section>
     </div>

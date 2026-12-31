@@ -185,7 +185,7 @@ export default function MemoryDropCard({
 
       ctx.fillStyle = "#E7A0B6";
       ctx.font = "600 20px sans-serif";
-      ctx.fillText(`${hDate.zodiac.toUpperCase()} SEASON  ·  TWO EMPTY CUPS`, W / 2, vy + 46);
+      ctx.fillText(`${hDate.zodiac.toUpperCase()}  ·  A PRIVATE ROOM FOR TWO`, W / 2, vy + 46);
 
       ctx.fillStyle = "#F6EFE6";
       ctx.font = "400 28px Georgia, serif";
@@ -227,14 +227,14 @@ export default function MemoryDropCard({
           await navigator.share({
             files: [file],
             title: "Hlubia Memory Drop",
-            text: `Our private space on Hlubia — join with code ${coupleCode}: ${shareUrl}`,
+            text: `${myName} saved you a seat. This is our private room for two — join in about 30 seconds: ${shareUrl}`,
           });
           setSharing(false);
           return;
         }
       }
       if (navigator.share) {
-        await navigator.share({ title: "Hlubia", text: "Create your private space on Hlubia", url: shareUrl });
+        await navigator.share({ title: "Hlubia", text: `${myName} saved you a seat in a private room for two.`, url: shareUrl });
       } else {
         downloadPNG();
       }

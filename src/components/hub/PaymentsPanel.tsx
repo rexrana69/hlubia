@@ -10,6 +10,8 @@ import {
 } from "@/lib/soren-core";
 import {
   bankInfo,
+  getMyEntitlement,
+  hasLifetimeAccess,
   getMyLastPaymentRequest,
   isCreatorEmail,
   paymentsOn,
@@ -205,6 +207,29 @@ export function PayOptions({ me }: { me: User }) {
       <div className="grid sm:grid-cols-2 gap-3 text-left">
         <button
           type="button"
+          onClick={() => setPlan("together")}
+          className={`rounded-2xl p-4 border text-left transition cursor-pointer ${
+            plan === "together"
+              ? "bg-[#3A2148]/85 border-[#E7A0B6]/70"
+              : "bg-[#0A0714]/45 border-white/[0.08] hover:border-white/[0.2]"
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-semibold text-sm text-[#F6EFE6]">Pair Bundle</span>
+            <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#E7A0B6]/18 text-[#E7A0B6] border border-[#E7A0B6]/35 font-medium">
+              Root 6 · Save {savingsStr}
+            </span>
+          </div>
+          <div className="text-2xl font-serif mt-1 text-[#E7A0B6] tabular-nums">
+            {bundleStr} <span className="font-sans text-[11px] text-[#F6EFE6]/60">once, for both</span>
+          </div>
+          <p className="text-[11px] text-[#F6EFE6]/65 mt-1">
+            One lifetime payment covers both people. {rate.bundleRoot}.
+          </p>
+        </button>
+
+        <button
+          type="button"
           onClick={() => setPlan("separate")}
           className={`rounded-2xl p-4 border text-left transition cursor-pointer ${
             plan === "separate"
@@ -218,29 +243,6 @@ export function PayOptions({ me }: { me: User }) {
           </div>
           <p className="text-[11px] text-[#F6EFE6]/65 mt-1">
             Unlocks your account forever. Relink anytime without paying again.
-          </p>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setPlan("together")}
-          className={`rounded-2xl p-4 border text-left transition cursor-pointer ${
-            plan === "together"
-              ? "bg-[#3A2148]/85 border-[#E7A0B6]/70"
-              : "bg-[#0A0714]/45 border-white/[0.08] hover:border-white/[0.2]"
-          }`}
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-semibold text-sm text-[#F6EFE6]">Pair Bundle Lifetime</span>
-            <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#E7A0B6]/18 text-[#E7A0B6] border border-[#E7A0B6]/35 font-medium">
-              Save {savingsStr}
-            </span>
-          </div>
-          <div className="text-2xl font-serif mt-1 text-[#E7A0B6] tabular-nums">
-            {bundleStr} <span className="font-sans text-[11px] text-[#F6EFE6]/60">for both</span>
-          </div>
-          <p className="text-[11px] text-[#F6EFE6]/65 mt-1">
-            One payment covers both partners for life. Zero monthly fees.
           </p>
         </button>
       </div>
@@ -299,9 +301,9 @@ export function Paywall({ me }: { me: User; onRefresh?: () => void }) {
       <div className="w-10 h-10 rounded-xl bg-[#3A2148] border border-[#F3D7A1]/25 flex items-center justify-center mx-auto">
         <Lock className="w-5 h-5 text-[#F3D7A1]" strokeWidth={1.5} />
       </div>
-      <h2 className="font-serif text-2xl text-[#F3D7A1]">One-time lifetime access</h2>
+      <h2 className="font-serif text-2xl text-[#F3D7A1]">One payment. Both of you. For life.</h2>
       <p className="text-xs text-[#F6EFE6]/65 max-w-md mx-auto">
-        Pay once, keep Hlubia forever. No subscriptions, no ads, no re-paying on relink.
+        Pair Bundle is the room. Chat, the 13-month calendar, and your first 3 check-ins stay free. Everything else unlocks once, with no subscription.
       </p>
       <BankBox compact />
       <PayOptions me={me} />
@@ -325,6 +327,8 @@ export function PayProfile({
   const [on, setOn] = useState(paymentsOn());
   const [priv, setPriv] = useState(privateMode());
   const isCreator = isCreatorEmail(me.email);
+  const hasLifetime = hasLifetimeAccess(me);
+  const payType = getMyEntitlement()?.payType;
 
   return (
     <div className="text-sm space-y-4">
@@ -375,9 +379,9 @@ export function PayProfile({
       <div className="rounded-2xl bg-[#0A0714]/45 border border-white/[0.08] p-4 space-y-2 text-[#F6EFE6]">
         <div className="text-xs font-medium flex items-center gap-2">
           <span>Status:</span>
-          {me.paid || isCreator ? (
+          {hasLifetime ? (
             <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-emerald-200 text-[11px]">
-              Lifetime active {me.payType === "together" ? "(Pair Bundle)" : me.payType === "separate" ? "(Single)" : "(Creator / VIP)"}
+              Lifetime active {payType === "together" ? "(Pair Bundle)" : payType === "separate" ? "(Single)" : "(Creator / VIP)"}
             </span>
           ) : paymentsOn() ? (
             <span className="px-2.5 py-0.5 rounded-full bg-[#3A2148] border border-[#F3D7A1]/30 text-[#F3D7A1] text-[11px]">
@@ -390,7 +394,7 @@ export function PayProfile({
           )}
         </div>
         <BankBox />
-        {!me.paid && !isCreator && paymentsOn() && <PayOptions me={me} />}
+        {!hasLifetime && paymentsOn() && <PayOptions me={me} />}
       </div>
 
       <div className="rounded-2xl bg-[#C4786A]/12 border border-[#C4786A]/35 p-4 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-[#F6EFE6]">

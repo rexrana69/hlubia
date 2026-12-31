@@ -7,6 +7,7 @@ import {
 import { CalendarTask, User } from "@/lib/store";
 import { parseNaturalLanguageEvent } from "@/lib/nlp-calendar";
 import { toast } from "@/components/LuxDialogs";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 
 export type ViewMode = "day" | "threeDay" | "week" | "month" | "agenda";
 
@@ -419,18 +420,22 @@ export default function ModernCalendar({
             </button>
             <div className="flex items-center rounded-xl bg-white/10 p-0.5">
               <button
+                type="button"
                 onClick={() => navigatePeriod(-1)}
-                className="w-8 h-8 rounded-lg flex items-center justify-center text-white/80 hover:text-white transition"
+                className="w-8 h-8 rounded-lg flex items-center justify-center text-[#F6EFE6] hover:bg-white/10 transition"
                 title="Shortcut: J / Left Arrow"
+                aria-label="Previous"
               >
-                
+                <ChevronLeft className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
               </button>
               <button
+                type="button"
                 onClick={() => navigatePeriod(1)}
-                className="w-8 h-8 rounded-lg flex items-center justify-center text-white/80 hover:text-white transition"
+                className="w-8 h-8 rounded-lg flex items-center justify-center text-[#F6EFE6] hover:bg-white/10 transition"
                 title="Shortcut: K / Right Arrow"
+                aria-label="Next"
               >
-                
+                <ChevronRight className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
             <span className="text-sm font-bold text-white pl-2">

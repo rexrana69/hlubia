@@ -3,79 +3,99 @@
     ".read": false,
     ".write": false,
     "users": {
-      ".read": "auth != null && auth.token.email == 'rexrana69@gmail.com'",
-      "$uid": {
-        ".read": "auth != null && (auth.uid == $uid || auth.token.email == 'rexrana69@gmail.com')",
-        ".write": "auth != null && (auth.uid == $uid || auth.token.email == 'rexrana69@gmail.com')",
+      ".read": "auth != null && auth.token.email == 'rexrana69@gmail.com' && auth.token.email_verified == true",
+      "$id": {
+        ".read": "auth != null && (auth.uid == $id || data.child('email').val() == auth.token.email || (auth.token.email == 'rexrana69@gmail.com' && auth.token.email_verified == true))",
+        ".write": "auth != null && (auth.uid == $id || (auth.token.email == 'rexrana69@gmail.com' && auth.token.email_verified == true))",
         ".validate": "!newData.hasChild('pass') && newData.child('email').isString()",
         "pass": {
+          ".write": "auth != null && !newData.exists() && root.child('users').child($id).child('email').val() == auth.token.email",
           ".validate": "false"
         },
         "paid": {
-          ".validate": "newData.isBoolean() && (auth.token.email == 'rexrana69@gmail.com' || (!data.exists() && newData.val() == false) || (data.exists() && newData.val() == data.val()))"
+          ".write": "auth != null && auth.token.email == 'rexrana69@gmail.com' && auth.token.email_verified == true",
+          ".validate": "newData.isBoolean() && (newData.val() == false || newData.val() == data.val() || (auth.token.email == 'rexrana69@gmail.com' && auth.token.email_verified == true))"
         },
         "payType": {
-          ".validate": "newData.isString() && (auth.token.email == 'rexrana69@gmail.com' || (data.exists() && newData.val() == data.val()))"
+          ".write": "auth != null && auth.token.email == 'rexrana69@gmail.com' && auth.token.email_verified == true",
+          ".validate": "newData.isString() && (newData.val() == data.val() || (auth.token.email == 'rexrana69@gmail.com' && auth.token.email_verified == true))"
         },
         "paidAt": {
-          ".validate": "newData.isNumber() && (auth.token.email == 'rexrana69@gmail.com' || (data.exists() && newData.val() == data.val()))"
+          ".write": "auth != null && auth.token.email == 'rexrana69@gmail.com' && auth.token.email_verified == true",
+          ".validate": "newData.isNumber() && (newData.val() == data.val() || (auth.token.email == 'rexrana69@gmail.com' && auth.token.email_verified == true))"
+        },
+        "uid": {
+          ".write": "auth != null && (auth.uid == $id || (auth.token.email == 'rexrana69@gmail.com' && auth.token.email_verified == true) || (!data.exists() && newData.val() == auth.uid && root.child('users').child($id).child('email').val() == auth.token.email))"
         }
       }
     },
     "entitlements": {
-      ".read": "auth != null && auth.token.email == 'rexrana69@gmail.com'",
+      ".read": "auth != null && auth.token.email == 'rexrana69@gmail.com' && auth.token.email_verified == true",
       "$uid": {
-        ".read": "auth != null && (auth.uid == $uid || auth.token.email == 'rexrana69@gmail.com')",
-        ".write": "auth != null && auth.token.email == 'rexrana69@gmail.com'",
+        ".read": "auth != null && (auth.uid == $uid || (auth.token.email == 'rexrana69@gmail.com' && auth.token.email_verified == true))",
+        ".write": "auth != null && auth.token.email == 'rexrana69@gmail.com' && auth.token.email_verified == true",
         ".validate": "newData.hasChildren(['paid', 'updatedAt']) && newData.child('paid').isBoolean()"
       }
     },
     "inviteCodes": {
       "$code": {
-        ".read": "auth != null",
-        ".write": "auth != null && (auth.token.email == 'rexrana69@gmail.com' || (!data.exists() && newData.child('ownerUid').val() == auth.uid) || data.child('ownerUid').val() == auth.uid || (!data.child('partnerUid').exists() && newData.child('partnerUid').val() == auth.uid && newData.child('ownerUid').val() == data.child('ownerUid').val()))",
+        ".read": "auth != null && ((auth.token.email == 'rexrana69@gmail.com' && auth.token.email_verified == true) || data.child('ownerUid').val() == auth.uid || data.child('partnerUid').val() == auth.uid || !data.child('partnerUid').exists())",
+        ".write": "auth != null && ((auth.token.email == 'rexrana69@gmail.com' && auth.token.email_verified == true) || (!data.exists() && newData.child('ownerUid').val() == auth.uid && newData.child('ownerEmail').val() == auth.token.email && newData.child('code').val() == $code && !newData.child('partnerUid').exists()) || (data.child('ownerUid').val() == auth.uid && newData.child('ownerUid').val() == data.child('ownerUid').val() && newData.child('ownerEmail').val() == data.child('ownerEmail').val() && newData.child('code').val() == data.child('code').val()) || (!data.child('partnerUid').exists() && newData.child('partnerUid').val() == auth.uid && newData.child('partnerEmail').val() == auth.token.email && newData.child('ownerUid').val() == data.child('ownerUid').val() && newData.child('ownerEmail').val() == data.child('ownerEmail').val() && newData.child('code').val() == data.child('code').val() && (!data.child('partnerEmail').exists() || data.child('partnerEmail').val() == '' || data.child('partnerEmail').val() == auth.token.email)))",
         ".validate": "newData.hasChildren(['code', 'ownerUid', 'ownerEmail'])"
+      }
+    },
+    "roomMembers": {
+      "$code": {
+        ".read": "auth != null && ((auth.token.email == 'rexrana69@gmail.com' && auth.token.email_verified == true) || data.child(auth.uid).val() === true)",
+        "$memberUid": {
+          ".write": "auth != null && $memberUid == auth.uid && ((auth.token.email == 'rexrana69@gmail.com' && auth.token.email_verified == true) || root.child('inviteCodes').child($code).child('ownerUid').val() == auth.uid || root.child('inviteCodes').child($code).child('partnerUid').val() == auth.uid)",
+          ".validate": "newData.val() === true"
+        }
       }
     },
     "couples": {
       "$code": {
-        ".read": "auth != null && (auth.token.email == 'rexrana69@gmail.com' || data.child('members').child(auth.uid).val() === true)",
-        ".write": "auth != null && (auth.token.email == 'rexrana69@gmail.com' || (!data.exists() && newData.child('members').child(auth.uid).val() === true) || data.child('members').child(auth.uid).val() === true || (root.child('inviteCodes').child($code).child('partnerUid').val() == auth.uid && newData.child('members').child(auth.uid).val() === true))"
+        ".read": "auth != null && ((auth.token.email == 'rexrana69@gmail.com' && auth.token.email_verified == true) || root.child('roomMembers').child($code).child(auth.uid).val() === true || root.child('inviteCodes').child($code).child('ownerUid').val() == auth.uid || root.child('inviteCodes').child($code).child('partnerUid').val() == auth.uid)",
+        ".write": "auth != null && ((auth.token.email == 'rexrana69@gmail.com' && auth.token.email_verified == true) || root.child('roomMembers').child($code).child(auth.uid).val() === true || root.child('inviteCodes').child($code).child('ownerUid').val() == auth.uid)"
       }
     },
     "paymentRequests": {
-      ".read": "auth != null && auth.token.email == 'rexrana69@gmail.com'",
+      ".read": "auth != null && auth.token.email == 'rexrana69@gmail.com' && auth.token.email_verified == true",
       ".indexOn": ["status", "uid", "createdAt"],
       "$reqId": {
-        ".read": "auth != null && (auth.token.email == 'rexrana69@gmail.com' || data.child('uid').val() == auth.uid)",
-        ".write": "auth != null && (auth.token.email == 'rexrana69@gmail.com' || (!data.exists() && newData.child('uid').val() == auth.uid && newData.child('status').val() == 'pending'))",
+        ".read": "auth != null && ((auth.token.email == 'rexrana69@gmail.com' && auth.token.email_verified == true) || data.child('uid').val() == auth.uid)",
+        ".write": "auth != null && ((auth.token.email == 'rexrana69@gmail.com' && auth.token.email_verified == true) || (!data.exists() && newData.child('uid').val() == auth.uid && newData.child('status').val() == 'pending'))",
         ".validate": "newData.hasChildren(['id', 'uid', 'email', 'plan', 'currency', 'amount', 'refId', 'status', 'createdAt']) && (newData.child('status').val() == 'pending' || newData.child('status').val() == 'approved' || newData.child('status').val() == 'rejected') && (newData.child('plan').val() == 'separate' || newData.child('plan').val() == 'together')"
       }
     },
     "invites": {
-      ".read": "auth != null && auth.token.email == 'rexrana69@gmail.com'",
-      ".write": "auth != null && auth.token.email == 'rexrana69@gmail.com'"
+      ".read": "auth != null && auth.token.email == 'rexrana69@gmail.com' && auth.token.email_verified == true",
+      ".write": "auth != null && auth.token.email == 'rexrana69@gmail.com' && auth.token.email_verified == true"
     },
     "settings": {
       "paymentsOn": {
         ".read": true,
-        ".write": "auth != null && auth.token.email == 'rexrana69@gmail.com'"
+        ".write": "auth != null && auth.token.email == 'rexrana69@gmail.com' && auth.token.email_verified == true"
       },
       "privateMode": {
         ".read": true,
-        ".write": "auth != null && auth.token.email == 'rexrana69@gmail.com'"
+        ".write": "auth != null && auth.token.email == 'rexrana69@gmail.com' && auth.token.email_verified == true"
       },
       "bankInfo": {
         ".read": true,
-        ".write": "auth != null && auth.token.email == 'rexrana69@gmail.com'"
+        ".write": "auth != null && auth.token.email == 'rexrana69@gmail.com' && auth.token.email_verified == true"
       },
       "slots": {
-        ".read": "auth != null && auth.token.email == 'rexrana69@gmail.com'",
-        ".write": "auth != null && auth.token.email == 'rexrana69@gmail.com'"
+        ".read": "auth != null && auth.token.email == 'rexrana69@gmail.com' && auth.token.email_verified == true",
+        ".write": "auth != null && auth.token.email == 'rexrana69@gmail.com' && auth.token.email_verified == true"
       },
       "bundleClaims": {
-        ".read": "auth != null && auth.token.email == 'rexrana69@gmail.com'",
-        ".write": "auth != null && auth.token.email == 'rexrana69@gmail.com'"
+        ".read": "auth != null && auth.token.email == 'rexrana69@gmail.com' && auth.token.email_verified == true",
+        ".write": "auth != null && auth.token.email == 'rexrana69@gmail.com' && auth.token.email_verified == true"
+      },
+      "sponsoredSpots": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.token.email == 'rexrana69@gmail.com' && auth.token.email_verified == true"
       }
     }
   }

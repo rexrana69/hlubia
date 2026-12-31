@@ -11,6 +11,7 @@ import {
   get,
   query,
   serverTimestamp,
+  update,
   DatabaseReference,
 } from "firebase/database";
 import {
@@ -20,6 +21,7 @@ import {
   createUserWithEmailAndPassword,
   signOut,
   onAuthStateChanged,
+  deleteUser,
   User as FirebaseUser,
 } from "firebase/auth";
 import { firebaseConfig } from "./firebase";
@@ -74,6 +76,17 @@ export type BundleClaimRecord = {
   reqId?: string;
 };
 
+export type SponsoredSpot = {
+  id: string;
+  title: string;
+  city: string;
+  lat: number;
+  lng: number;
+  promoCode: string;
+  note?: string;
+  active: boolean;
+};
+
 export function getFirebaseApp(): FirebaseApp {
   if (typeof window === "undefined") throw new Error("Firebase only runs in browser");
   if (!app) {
@@ -112,13 +125,14 @@ export const r = {
   paymentRequest: (reqId: string) => ref(getFirebaseDB(), `paymentRequests/${reqId}`),
   invites: () => ref(getFirebaseDB(), "invites"),
   couple: (code: string) => ref(getFirebaseDB(), `couples/${code}`),
-  coupleMember: (code: string, uid: string) => ref(getFirebaseDB(), `couples/${code}/members/${uid}`),
+  coupleMember: (code: string, uid: string) => ref(getFirebaseDB(), `roomMembers/${code}/${uid}`),
   coupleMoods: (code: string) => ref(getFirebaseDB(), `couples/${code}/moods`),
   paymentsOn: () => ref(getFirebaseDB(), "settings/paymentsOn"),
   privateMode: () => ref(getFirebaseDB(), "settings/privateMode"),
   bankInfo: () => ref(getFirebaseDB(), "settings/bankInfo"),
   slots: () => ref(getFirebaseDB(), "settings/slots"),
   bundleClaims: () => ref(getFirebaseDB(), "settings/bundleClaims"),
+  sponsoredSpots: () => ref(getFirebaseDB(), "settings/sponsoredSpots"),
 };
 
 export function encodeEmail(email: string): string {
@@ -128,6 +142,10 @@ export function encodeEmail(email: string): string {
 // ---- Auth ----
 export async function fbSignUp(email: string, password: string) {
   return createUserWithEmailAndPassword(getFirebaseAuth(), email, password);
+}
+
+export async function fbDeleteUser(user: FirebaseUser) {
+  await deleteUser(user);
 }
 
 export async function fbSignIn(email: string, password: string) {
@@ -202,15 +220,45 @@ export function onSlots(cb: (slots: Slot[]) => void) {
 }
 
 // ---- Writes ----
-function stripForbiddenUserFields(data: Record<string, unknown>): Record<string, unknown> {
-  const clean: Record<string, unknown> = { ...data };
-  delete clean.pass;
+const USER_BILLING_KEYS = ["pass", "paid", "payType", "paidAt"] as const;
+
+function profilePatch(data: Record<string, unknown>): Record<string, unknown> {
+  const clean: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(data)) {
+    if ((USER_BILLING_KEYS as readonly string[]).includes(k) || v === undefined) continue;
+    clean[k] = v;
+  }
   return clean;
 }
 
+/** update(), never set(): omitted keys must not delete paid / payType / paidAt. */
 export async function saveUserByUidFB(uid: string, data: Record<string, unknown>) {
-  const clean = stripForbiddenUserFields(data);
-  await set(r.userByUid(uid), { ...clean, updatedAt: serverTimestamp() });
+  await update(r.userByUid(uid), { ...profilePatch(data), updatedAt: serverTimestamp() });
+}
+
+/** Stamp auth.uid and remove the legacy plaintext password from a pre-UID profile. */
+export async function linkLegacyUidFB(legacyKey: string, uid: string) {
+  await update(r.userByUid(legacyKey), { uid, pass: null });
+}
+
+export function onSponsoredSpots(cb: (spots: SponsoredSpot[]) => void) {
+  return onValue(r.sponsoredSpots(), (snap) => {
+    const val = snap.val() as Record<string, SponsoredSpot> | SponsoredSpot[] | null;
+    if (Array.isArray(val)) {
+      cb(val.filter((s) => s && typeof s === "object" && s.id));
+      return;
+    }
+    cb(val ? Object.values(val).filter((s) => s && s.id) : []);
+  });
+}
+
+export async function setSponsoredSpotsFB(spots: SponsoredSpot[]) {
+  const map: Record<string, SponsoredSpot> = {};
+  for (const spot of spots) {
+    if (!spot.id) continue;
+    map[spot.id] = spot;
+  }
+  await set(r.sponsoredSpots(), map);
 }
 
 export async function setEntitlementFB(uid: string, ent: Omit<EntitlementRecord, "updatedAt">) {
@@ -237,7 +285,9 @@ export async function updatePaymentRequestFB(reqId: string, patch: Partial<Payme
 }
 
 export async function saveCoupleFB(code: string, data: Record<string, unknown>) {
-  await set(r.couple(code), { ...data, updatedAt: serverTimestamp() });
+  const payload = { ...data };
+  delete payload.members;
+  await set(r.couple(code), { ...payload, updatedAt: serverTimestamp() });
 }
 
 export async function setCoupleMemberFB(code: string, uid: string) {

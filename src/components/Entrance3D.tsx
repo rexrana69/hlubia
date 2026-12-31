@@ -35,7 +35,7 @@ function getSoundPrefServer(): boolean {
   return false;
 }
 
-export default function Entrance3D({ onEnter, onTryDemo, partnerName, invitedFrom }: Entrance3DProps) {
+export default function Entrance3D({ onEnter, onTryDemo, invitedFrom }: Entrance3DProps) {
   const [exiting, setExiting] = useState(false);
   const soundArmed = useSyncExternalStore(subscribeSoundPref, getSoundPrefSnapshot, getSoundPrefServer);
   const [mode, setMode] = useState<"partner" | "bestie">("partner");
@@ -150,14 +150,11 @@ export default function Entrance3D({ onEnter, onTryDemo, partnerName, invitedFro
 
         <p className="mt-3 text-[15px] text-[#F6EFE6]/85 font-normal leading-snug">
           {invitedFrom
-            ? `${invitedFrom} saved a seat for you.`
-            : partnerName
-            ? `Your world, shared with ${partnerName}.`
-            : "Your world, shared with your person."}
+            ? `${invitedFrom} saved you a seat in a private room for two.`
+            : "A private room for two. No feed. No followers."}
         </p>
-
-        <p className="mt-2 text-[10px] uppercase tracking-[0.22em] text-[#F6EFE6]/45">
-          Connect · Remember · Organize
+        <p className="mt-2 text-[12px] text-[#F6EFE6]/55 leading-snug max-w-[280px]">
+          {invitedFrom ? "Join takes about 30 seconds. Chat is free." : "Chat, a shared calendar, and three check-ins are free."}
         </p>
 
         {/* Partner vs Best Friends segmented toggle */}
@@ -199,7 +196,7 @@ export default function Entrance3D({ onEnter, onTryDemo, partnerName, invitedFro
             onClick={() => enterRoom(soundArmed)}
             className="w-full py-3.5 px-6 rounded-xl bg-[#E7A0B6] text-[#0A0714] font-semibold text-sm flex items-center justify-center gap-2 hover:brightness-105 active:scale-[0.985] transition-[transform,filter] motion-reduce:transition-none shadow-[0_12px_32px_rgba(10,7,20,0.55)] cursor-pointer"
           >
-            <span>{invitedFrom ? `Join ${invitedFrom}` : "Enter your space"}</span>
+            <span>{invitedFrom ? `Join ${invitedFrom}'s room` : "Enter your space"}</span>
             <ArrowRight className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
           </button>
 

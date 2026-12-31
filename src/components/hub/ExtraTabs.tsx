@@ -3,7 +3,6 @@
 import React, { useMemo, useState } from "react";
 import { Trash2 } from "lucide-react";
 import {
-  CREATOR_EMAIL,
   MOOD_THEMES,
   digitalRoot,
   normalizeBrokenEnglish,
@@ -14,7 +13,8 @@ import {
 } from "@/lib/soren-core";
 import { encodeEmail } from "@/lib/firebase-client";
 import {
-  isInvited,
+  canUseApp,
+  hasLifetimeAccess,
   joinInviteCode,
   paymentsOn,
   saveCouple,
@@ -318,7 +318,7 @@ export function CoupleLinkTab({ me, setMe, data, onRefresh }: { me: User; setMe:
 
   const linkWith = async () => {
     if (!join.trim()) return;
-    if (paymentsOn() && me.email.toLowerCase() !== CREATOR_EMAIL && !isInvited(me.email) && !me.paid) {
+    if (paymentsOn() && !canUseApp(me)) {
       toast("One-time lifetime payment required (Profile & Plan tab).", "warn");
       return;
     }
@@ -385,7 +385,7 @@ export function CoupleLinkTab({ me, setMe, data, onRefresh }: { me: User; setMe:
           </button>
         </div>
         <div className="text-xs text-[#F6EFE6]/75">Partner: <b>{me.partnerEmail ?? "solo — waiting for your person"}</b></div>
-        <div className="text-xs text-[#F6EFE6]/60">Links used: {me.linkCount} · Lifetime active: {me.paid ? "Yes" : "Pending"}</div>
+        <div className="text-xs text-[#F6EFE6]/60">Links used: {me.linkCount} · Lifetime active: {hasLifetimeAccess(me) ? "Yes" : "Pending"}</div>
       </div>
 
       <div className="flex gap-2">

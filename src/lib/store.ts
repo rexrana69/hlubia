@@ -2,6 +2,7 @@
 import { CREATOR_EMAIL } from "./soren-core";
 import {
   fbSignIn,
+  fbDeleteUser,
   fbSignUp,
   fbSignOut,
   fbOnAuth,
@@ -37,12 +38,17 @@ import {
   clearBundleClaimFB,
   getOnce,
   r,
+  encodeEmail,
+  linkLegacyUidFB,
+  onSponsoredSpots,
+  setSponsoredSpotsFB,
   type BankInfo,
   type Slot,
   type EntitlementRecord,
   type InviteCodeRecord,
   type PaymentRequestRecord,
   type BundleClaimRecord,
+  type SponsoredSpot,
 } from "./firebase-client";
 import type { EventItem, Tracker } from "./calendar";
 
@@ -54,6 +60,7 @@ export type {
   InviteCodeRecord,
   PaymentRequestRecord,
   BundleClaimRecord,
+  SponsoredSpot,
 };
 
 export type User = {
@@ -279,6 +286,7 @@ export type CoupleSavingsGoal = {
 
 export type CoupleData = {
   members?: Record<string, boolean>;
+  deletedIds?: Record<string, number>;
   msgs: Msg[];
   todos: Todo[];
   diary: Diary[];
@@ -308,6 +316,7 @@ export type CoupleData = {
 export type OutboxEntry = {
   code: string;
   updatedAt: number;
+  queueId?: string;
   data: CoupleData;
 };
 
@@ -394,6 +403,8 @@ let slotsCache: Slot[] = [];
 let paymentsOnCache = false;
 let privateModeCache = true;
 let bankInfoCache: BankInfo = { text: "", qr: "", wise: "" };
+let sponsoredSpotsCache: SponsoredSpot[] = [];
+let spotsUnsub: (() => void) | null = null;
 let publicListenersSetup = false;
 let adminListenersSetup = false;
 let currentCoupleCode: string | null = null;
@@ -405,6 +416,7 @@ let entUnsub: (() => void) | null = null;
 let payReqUnsub: (() => void) | null = null;
 let coupleUnsub: (() => void) | null = null;
 let flushingOutbox = false;
+let outboxRevision = 0;
 
 if (typeof window !== "undefined") {
   const storedUsers = readLS<Record<string, Record<string, unknown>>>(LS_USERS, {});
@@ -467,8 +479,17 @@ function normalizeCouple(data: unknown): CoupleData {
     };
   }
 
+  let deletedIds: Record<string, number> | undefined;
+  if (isRecord(d.deletedIds)) {
+    deletedIds = {};
+    for (const [k, v] of Object.entries(d.deletedIds)) {
+      if (typeof v === "number") deletedIds[k] = v;
+    }
+  }
+
   return {
     members,
+    ...(deletedIds && Object.keys(deletedIds).length > 0 ? { deletedIds } : {}),
     msgs: toArr<Msg>(d.msgs).sort((a, b) => (a.ts || 0) - (b.ts || 0)),
     todos: toArr<Todo>(d.todos).sort((a, b) => (b.ts || 0) - (a.ts || 0)),
     diary: toArr<Diary>(d.diary).sort((a, b) => (b.ts || 0) - (a.ts || 0)),
@@ -516,11 +537,99 @@ export function pendingOutboxCount(code?: string): number {
 
 function enqueueOutbox(code: string, data: CoupleData) {
   const prev = readOutbox().filter((e) => e.code !== code);
-  prev.push({ code, updatedAt: data.updatedAt || Date.now(), data });
+  prev.push({ code, queueId: String(Date.now()) + "_" + String(++outboxRevision), updatedAt: data.updatedAt || Date.now(), data });
   writeLS(LS_OUTBOX, prev);
   if (typeof window !== "undefined") {
     window.dispatchEvent(new CustomEvent("hlubia-outbox-updated"));
   }
+}
+
+function collectCoupleIds(d: CoupleData): Map<string, number> {
+  const ids = new Map<string, number>();
+  const add = (arr: { id?: string; ts?: number; createdAt?: number }[] | undefined) => {
+    for (const item of arr || []) {
+      if (item?.id) ids.set(item.id, item.ts || item.createdAt || 0);
+    }
+  };
+  add(d.msgs);
+  add(d.todos);
+  add(d.diary);
+  add(d.links);
+  add(d.events);
+  add(d.medications);
+  add(d.medicalRecords);
+  add(d.calendarTasks);
+  add(d.places);
+  add(d.milestones as unknown as { id?: string }[]);
+  add(d.expenses);
+  add(d.savingsGoals);
+  add(d.shoppingList);
+  add(d.memories);
+  add(d.importantDocs);
+  return ids;
+}
+
+function pruneTombstones(raw: Record<string, number>): Record<string, number> {
+  const entries = Object.entries(raw)
+    .filter(([, ts]) => typeof ts === "number" && Date.now() - ts < 30 * 86400000)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 200);
+  return Object.fromEntries(entries);
+}
+
+function unionById<T>(
+  server: T[] | undefined,
+  local: T[] | undefined,
+  idOf: (item: T) => string,
+  deletedIds: Record<string, number>,
+  tsOf: (item: T) => number
+): T[] {
+  const out = new Map<string, T>();
+  (server || []).forEach((item, i) => out.set(idOf(item) || `s${i}`, item));
+  (local || []).forEach((item, i) => {
+    const id = idOf(item) || `l${i}`;
+    const prev = out.get(id);
+    out.set(id, prev && typeof prev === "object" && typeof item === "object" ? { ...prev, ...item } : item);
+  });
+  return [...out.entries()]
+    .filter(([id, item]) => {
+      const delAt = deletedIds[id];
+      return delAt === undefined || tsOf(item) > delAt;
+    })
+    .map(([, item]) => item);
+}
+
+function mergeCoupleForFlush(remote: CoupleData | null, local: CoupleData): CoupleData {
+  if (!remote) return local;
+  const moods = { ...(remote.moods || {}), ...(local.moods || {}) };
+  const deletedIds: Record<string, number> = { ...(remote.deletedIds || {}) };
+  for (const [id, ts] of Object.entries(local.deletedIds || {})) {
+    deletedIds[id] = Math.max(deletedIds[id] || 0, ts);
+  }
+  const prunedDeleted = pruneTombstones(deletedIds);
+  const itemTs = (m: { ts?: number; createdAt?: number }) => m.ts || m.createdAt || 0;
+  return normalizeCouple({
+    ...remote,
+    ...local,
+    deletedIds: prunedDeleted,
+    moods,
+    msgs: unionById(remote.msgs, local.msgs, (m) => m.id, prunedDeleted, itemTs),
+    todos: unionById(remote.todos, local.todos, (m) => m.id, prunedDeleted, itemTs),
+    diary: unionById(remote.diary, local.diary, (m) => m.id, prunedDeleted, itemTs),
+    links: unionById(remote.links, local.links, (m) => m.id, prunedDeleted, itemTs),
+    events: unionById(remote.events, local.events, (m) => m.id, prunedDeleted, () => 0),
+    medications: unionById(remote.medications, local.medications, (m) => m.id, prunedDeleted, itemTs),
+    medicalRecords: unionById(remote.medicalRecords, local.medicalRecords, (m) => m.id, prunedDeleted, itemTs),
+    calendarTasks: unionById(remote.calendarTasks, local.calendarTasks, (m) => m.id, prunedDeleted, itemTs),
+    places: unionById(remote.places, local.places, (m) => m.id, prunedDeleted, itemTs),
+    milestones: unionById(remote.milestones, local.milestones, (m) => m.id, prunedDeleted, () => 0),
+    expenses: unionById(remote.expenses, local.expenses, (m) => m.id, prunedDeleted, itemTs),
+    savingsGoals: unionById(remote.savingsGoals, local.savingsGoals, (m) => m.id, prunedDeleted, itemTs),
+    shoppingList: unionById(remote.shoppingList, local.shoppingList, (m) => m.id, prunedDeleted, itemTs),
+    memories: unionById(remote.memories, local.memories, (m) => m.id, prunedDeleted, itemTs),
+    importantDocs: unionById(remote.importantDocs, local.importantDocs, (m) => m.id, prunedDeleted, itemTs),
+    updatedAt: Math.max(remote.updatedAt || 0, local.updatedAt || 0),
+  });
 }
 
 export async function flushOutbox(): Promise<number> {
@@ -529,17 +638,28 @@ export async function flushOutbox(): Promise<number> {
   if (queue.length === 0) return 0;
   flushingOutbox = true;
   let flushed = 0;
-  const remaining: OutboxEntry[] = [];
+  const doneQueueIds = new Map<string, string | undefined>();
   try {
     for (const item of queue) {
       try {
-        await saveCoupleFB(item.code, item.data as unknown as Record<string, unknown>);
+        const remoteRaw = await getOnce<Record<string, unknown>>(r.couple(item.code));
+        const remote = remoteRaw ? normalizeCouple(remoteRaw) : null;
+        const merged = mergeCoupleForFlush(remote, item.data);
+        await saveCoupleFB(item.code, merged as unknown as Record<string, unknown>);
+        if (currentCoupleCode === item.code) {
+          coupleCache = merged;
+          writeLS(`${LS_COUPLE_PREFIX}${item.code}_v1`, merged);
+        }
+        doneQueueIds.set(item.code, item.queueId);
         flushed += 1;
       } catch {
-        remaining.push(item);
+        // keep this snapshot; a newer enqueue during flush is preserved below
       }
     }
-    writeLS(LS_OUTBOX, remaining);
+    const latest = readOutbox().filter((entry) => {
+      return !doneQueueIds.has(entry.code) || entry.queueId !== doneQueueIds.get(entry.code);
+    });
+    writeLS(LS_OUTBOX, latest);
     window.dispatchEvent(new CustomEvent("hlubia-outbox-updated"));
   } finally {
     flushingOutbox = false;
@@ -668,6 +788,17 @@ function attachSelfListeners(uid: string) {
     window.dispatchEvent(new CustomEvent("soren-payments-updated"));
   });
 
+  if (!spotsUnsub) {
+    try {
+      spotsUnsub = onSponsoredSpots((spots) => {
+        sponsoredSpotsCache = Array.isArray(spots) ? spots : [];
+        window.dispatchEvent(new CustomEvent("hlubia-spots-updated"));
+      });
+    } catch {
+      // offline or rules not deployed yet
+    }
+  }
+
   const savedReqId = typeof window !== "undefined" ? localStorage.getItem(LS_PAY_REQ) : null;
   if (savedReqId) attachPaymentRequestListener(savedReqId);
 }
@@ -717,14 +848,15 @@ export function setupCoupleListener(code: string) {
 export async function signUp(
   email: string,
   password: string,
-  userData: Omit<User, "email" | "uid" | "paid" | "payType" | "paidAt">
+  userData: Omit<User, "email" | "uid" | "paid" | "payType" | "paidAt">,
+  inviteCode?: string
 ): Promise<User> {
   const cred = await fbSignUp(email, password);
   const uid = cred.user.uid;
   const cleanEmail = email.toLowerCase();
   const isCreator = cleanEmail === CREATOR_EMAIL;
 
-  const u: User = {
+  let u: User = {
     ...userData,
     uid,
     email: cleanEmail,
@@ -733,27 +865,41 @@ export async function signUp(
     createdAt: userData.createdAt || Date.now(),
   };
 
-  await saveUserByUidFB(uid, u as unknown as Record<string, unknown>);
-  if (u.coupleCode) {
-    const existingCode = await getInviteCodeFB(u.coupleCode);
-    if (!existingCode) {
-      await setInviteCodeFB({
-        code: u.coupleCode,
-        ownerUid: uid,
-        ownerEmail: cleanEmail,
-        ownerName: u.name,
-        partnerUid: null,
-        partnerEmail: null,
-        createdAt: Date.now(),
-      });
-    } else if (existingCode.ownerUid !== uid && !existingCode.partnerUid) {
-      await setInviteCodeFB({
-        ...existingCode,
-        partnerUid: uid,
-        partnerEmail: cleanEmail,
-      });
-      await setCoupleMemberFB(u.coupleCode, uid);
+  const normalizedJoinCode = inviteCode?.trim().toUpperCase();
+  if (normalizedJoinCode) {
+    let invite: InviteCodeRecord | null = null;
+    try {
+      invite = await getInviteCodeFB(normalizedJoinCode);
+    } catch (error) {
+      try { await fbDeleteUser(cred.user); } catch {}
+      throw error;
     }
+    if (!invite || invite.ownerUid === uid || (invite.partnerUid && invite.partnerUid !== uid)) {
+      try { await fbDeleteUser(cred.user); } catch {}
+      throw new Error("Invite code not found or already paired. Check the code and try again.");
+    }
+    u = {
+      ...u,
+      coupleCode: invite.code,
+      partnerEmail: invite.ownerEmail.toLowerCase(),
+      partnerUid: invite.ownerUid,
+      linkCount: Math.max(1, u.linkCount || 0),
+    };
+    try {
+      await joinInviteCode(invite.code, u);
+    } catch {
+      const latest = await getInviteCodeFB(invite.code).catch(() => null);
+      if (latest?.partnerUid === uid) {
+        await joinInviteCode(invite.code, u);
+      } else {
+        try { await fbDeleteUser(cred.user); } catch {}
+        throw new Error("That invite code was claimed by someone else. Ask your person for a fresh code.");
+      }
+    }
+    await saveUserByUidFB(uid, u as unknown as Record<string, unknown>);
+  } else {
+    await saveUserByUidFB(uid, u as unknown as Record<string, unknown>);
+    if (u.coupleCode) await registerInviteCode(u);
   }
 
   usersCache[cleanEmail] = u;
@@ -763,10 +909,27 @@ export async function signUp(
   return u;
 }
 
+async function adoptLegacyProfile(email: string, uid: string): Promise<void> {
+  const legacyKey = encodeEmail(email);
+  if (!legacyKey || legacyKey === uid) return;
+  try {
+    const legacy = await getOnce<Record<string, unknown>>(r.userByUid(legacyKey));
+    if (!legacy || String(legacy.email || "").toLowerCase() !== email.toLowerCase()) return;
+    const current = await getOnce<Record<string, unknown>>(r.userByUid(uid));
+    if (!current) {
+      await saveUserByUidFB(uid, { ...legacy, email: email.toLowerCase(), uid });
+    }
+    if (legacy.uid !== uid) await linkLegacyUidFB(legacyKey, uid);
+  } catch {
+    // offline, or rules not deployed — local cache still serves the session
+  }
+}
+
 export async function signIn(email: string, password: string) {
   const cred = await fbSignIn(email, password);
   const uid = cred.user.uid;
   attachSelfListeners(uid);
+  await adoptLegacyProfile(email, uid);
   if (isCreatorEmail(email)) setupAdminListeners();
   return cred;
 }
@@ -794,6 +957,7 @@ export function onAuthChange(cb: (user: User | null) => void) {
       return;
     }
     attachSelfListeners(fbUser.uid);
+    await adoptLegacyProfile(fbUser.email, fbUser.uid);
     if (isCreatorEmail(fbUser.email)) setupAdminListeners();
     const u = await getUser(fbUser.email, fbUser.uid);
     cb(u);
@@ -833,6 +997,18 @@ export async function getUser(email: string, explicitUid?: string): Promise<User
       }
     } catch {
       // offline fallback below
+    }
+    try {
+      const legacy = await getOnce<Record<string, unknown>>(r.userByUid(encodeEmail(key)));
+      if (legacy && String(legacy.email || "").toLowerCase() === key) {
+        const u = sanitizeUser({ ...legacy, uid: targetUid, email: key });
+        usersCache[key] = u;
+        writeLS(LS_USERS, usersCache);
+        void adoptLegacyProfile(key, targetUid);
+        return u;
+      }
+    } catch {
+      // legacy node unreadable until rules deploy
     }
   }
 
@@ -894,8 +1070,9 @@ export async function lookupInviteCode(code: string): Promise<InviteCodeRecord |
 export async function registerInviteCode(user: User): Promise<void> {
   const uid = user.uid || getCurrentUid();
   if (!uid || !user.coupleCode) return;
+  const code = user.coupleCode.trim().toUpperCase();
   await setInviteCodeFB({
-    code: user.coupleCode.trim().toUpperCase(),
+    code,
     ownerUid: uid,
     ownerEmail: user.email.toLowerCase(),
     ownerName: user.name,
@@ -903,6 +1080,7 @@ export async function registerInviteCode(user: User): Promise<void> {
     partnerEmail: user.partnerEmail ?? null,
     createdAt: Date.now(),
   });
+  await setCoupleMemberFB(code, uid);
 }
 
 export async function joinInviteCode(code: string, joiner: User): Promise<InviteCodeRecord> {
@@ -1106,6 +1284,18 @@ export function bankInfo(): BankInfo {
   return bankInfoCache;
 }
 
+export function sponsoredSpots(): SponsoredSpot[] {
+  return sponsoredSpotsCache;
+}
+
+export async function saveSponsoredSpots(spots: SponsoredSpot[]): Promise<void> {
+  sponsoredSpotsCache = spots;
+  await setSponsoredSpotsFB(spots);
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("hlubia-spots-updated"));
+  }
+}
+
 export async function setBankInfo(text: string, qr: string, wise: string) {
   bankInfoCache = { text, qr, wise };
   writeLS(LS_BANK, bankInfoCache);
@@ -1126,15 +1316,27 @@ export function coupleData(code: string): CoupleData {
 
 export async function saveCouple(code: string, data: CoupleData) {
   if (code === "HLUBIA-DEMO") return;
-  const uid = getCurrentUid();
-  const nextMembers: Record<string, boolean> = { ...(coupleCache.members || {}), ...(data.members || {}) };
-  if (uid) nextMembers[uid] = true;
+  const now = Date.now();
+  const prevIds = collectCoupleIds(coupleCache);
+  const nextIds = collectCoupleIds(data);
+  const deletedIds: Record<string, number> = {
+    ...(coupleCache.deletedIds || {}),
+    ...(data.deletedIds || {}),
+  };
+  for (const id of prevIds.keys()) {
+    if (!nextIds.has(id)) deletedIds[id] = now;
+  }
+  for (const id of nextIds.keys()) {
+    delete deletedIds[id];
+  }
+  const prunedDeleted = pruneTombstones(deletedIds);
 
   const stamped: CoupleData = {
     ...data,
-    ...(Object.keys(nextMembers).length > 0 ? { members: nextMembers } : {}),
-    updatedAt: Date.now(),
+    ...(Object.keys(prunedDeleted).length > 0 ? { deletedIds: prunedDeleted } : {}),
+    updatedAt: now,
   };
+  delete stamped.members;
   coupleCache = stamped;
   writeLS(`${LS_COUPLE_PREFIX}${code}_v1`, stamped);
 
@@ -1151,23 +1353,34 @@ export async function saveCouple(code: string, data: CoupleData) {
 
 // ---- Helpers ----
 export function makeCode(): string {
-  return "HLUBIA-" + Math.random().toString(36).slice(2, 7).toUpperCase();
+  const bytes = new Uint8Array(12);
+  if (typeof crypto === "undefined" || typeof crypto.getRandomValues !== "function") {
+    throw new Error("Secure room codes are unavailable in this browser.");
+  }
+  crypto.getRandomValues(bytes);
+  const suffix = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("").toUpperCase();
+  return "HLUBIA-" + suffix;
 }
 
 export function calcAge(birthday: string): number {
-  const b = new Date(birthday);
-  if (isNaN(b.getTime())) return 21;
+  const parts = birthday.split("-").map(Number);
+  if (parts.length !== 3 || parts.some((part) => !Number.isInteger(part))) return 0;
+  const [year, month, day] = parts;
+  const b = new Date(year, month - 1, day);
+  if (b.getFullYear() !== year || b.getMonth() !== month - 1 || b.getDate() !== day) return 0;
   const now = new Date();
   let a = now.getFullYear() - b.getFullYear();
   const m = now.getMonth() - b.getMonth();
   if (m < 0 || (m === 0 && now.getDate() < b.getDate())) a--;
-  return a;
+  return a < 0 ? 0 : a;
+}
+
+export function hasLifetimeAccess(u: User): boolean {
+  if (isVipOrCreator(u.email)) return true;
+  if (!u.uid) return false;
+  return Boolean((u.uid === myUid && myEntitlement?.paid) || entitlementsCache[u.uid]?.paid);
 }
 
 export function canUseApp(u: User): boolean {
-  if (isVipOrCreator(u.email)) return true;
-  if (!paymentsOn()) return true;
-  if (u.uid && u.uid === myUid && myEntitlement?.paid) return true;
-  if (u.uid && entitlementsCache[u.uid]?.paid) return true;
-  return u.paid === true;
+  return !paymentsOn() || hasLifetimeAccess(u);
 }

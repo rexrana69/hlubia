@@ -1,13 +1,20 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Flame, Heart, Send } from "lucide-react";
 import { MOOD_THEMES, type MoodKey } from "@/lib/soren-core";
 import { encodeEmail } from "@/lib/firebase-client";
-import { saveUser, type CoupleData, type User } from "@/lib/store";
+import { canUseApp, saveUser, type CoupleData, type User } from "@/lib/store";
 import { toast } from "@/components/LuxDialogs";
 
 const QUICK_MOODS: MoodKey[] = ["calm", "loving", "happy", "playful", "sad", "tense"];
+
+function localDay(value: number): string | null {
+  if (!Number.isFinite(value)) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
+}
 
 export default function DailyCheckInCard({
   me,
@@ -26,16 +33,32 @@ export default function DailyCheckInCard({
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
 
-  const todayStr = new Date().toISOString().split("T")[0];
-  const alreadyCheckedInToday = (data.diary || []).some(
-    (d) =>
-      d.by === me.email &&
-      d.title.startsWith("Daily Check-In") &&
-      new Date(d.ts).toISOString().split("T")[0] === todayStr
+  const [todayStr, setTodayStr] = useState("");
+  useEffect(() => {
+    const updateToday = () => setTodayStr(localDay(Date.now()) || "");
+    updateToday();
+    const timer = window.setInterval(updateToday, 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const checkInDays = new Set<string>(
+    (data.diary || [])
+      .filter((d) => d.by === me.email && d.title.startsWith("Daily Check-In"))
+      .map((d) => localDay(d.ts))
+      .filter((day): day is string => day !== null)
   );
+  const alreadyCheckedInToday = checkInDays.has(todayStr);
+  const trialOpen = canUseApp(me) || checkInDays.size < 3;
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (checkInDays.has(localDay(Date.now()) || "")) {
+      toast("You already checked in today.", "warn");
+      return;
+    }
+    if (!trialOpen) {
+      toast("3 free check-ins used. Pair Bundle unlocks the rest for life.", "warn");
+      return;
+    }
     if (!note.trim()) {
       toast("Write one short sentence about today.", "warn");
       return;
@@ -85,6 +108,11 @@ export default function DailyCheckInCard({
           {alreadyCheckedInToday && (
             <span className="text-[10px] text-emerald-300">Checked in</span>
           )}
+          {!canUseApp(me) && (
+            <span className="text-[10px] text-[#F6EFE6]/55 tabular-nums">
+              {Math.max(0, 3 - checkInDays.size)} free left
+            </span>
+          )}
         </div>
         <button
           type="button"
@@ -126,11 +154,11 @@ export default function DailyCheckInCard({
         />
         <button
           type="submit"
-          disabled={saving}
+          disabled={saving || alreadyCheckedInToday || !trialOpen}
           className="px-3.5 py-2 rounded-xl bg-[#E7A0B6] hover:brightness-105 disabled:opacity-50 text-[#0A0714] text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
         >
           <Send className="w-3 h-3" strokeWidth={1.8} />
-          Log
+          {alreadyCheckedInToday ? "Logged" : "Log"}
         </button>
       </form>
     </div>
