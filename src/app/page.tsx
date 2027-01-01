@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import {
   BookOpen,
   Calendar as CalendarIcon,
+  Camera,
   CheckSquare,
   CreditCard,
   Crown,
@@ -143,12 +144,18 @@ const ModernCalendar = dynamic(() => import("@/components/ModernCalendar"), {
   loading: () => <ModuleSkeleton label="Loading Time-Grid Calendar" />,
 });
 
+const PhotoGuide = dynamic(() => import("@/components/PhotoGuide"), {
+  ssr: false,
+  loading: () => <ModuleSkeleton label="Loading Photo & Selfie Guide" />,
+});
+
 type Tab =
   | "chat"
   | "places"
   | "hluu_dairy"
   | "hluloader"
   | "scrapbook"
+  | "photo_guide"
   | "finances"
   | "groceries"
   | "games"
@@ -173,6 +180,7 @@ const TABS: LauncherTabDef<Tab>[] = [
   { k: "hluloader", label: "HluLoader", group: "core", icon: Download },
   { k: "games", label: "Spark", group: "spark", icon: Zap },
   { k: "scrapbook", label: "Memory Wall", group: "spark", icon: ImageIcon },
+  { k: "photo_guide", label: "Photo Guide", group: "spark", icon: Camera },
   { k: "diary", label: "Diary", group: "spark", icon: BookOpen },
   { k: "mood", label: "Mood", group: "spark", icon: Heart },
   { k: "calendar", label: "13-Mo Calendar", group: "life", icon: CalendarIcon },
@@ -193,7 +201,7 @@ const TABS: LauncherTabDef<Tab>[] = [
 const CORE_TABS = TABS.filter((t) => t.group === "core");
 
 const LAUNCHER_SECTIONS: { title: string; keys: Tab[] }[] = [
-  { title: "Spark & Memories", keys: ["games", "scrapbook", "diary", "mood"] },
+  { title: "Spark & Memories", keys: ["games", "scrapbook", "photo_guide", "diary", "mood"] },
   { title: "Life OS", keys: ["calendar", "todo", "finances", "groceries", "medical"] },
   { title: "Space & Extras", keys: ["numero", "ai", "vault", "links", "social", "couple", "pay", "admin"] },
 ];
@@ -1089,6 +1097,7 @@ export default function HlubiaApp() {
                   onToggleLike={handleToggleMemoryLike}
                 />
               )}
+              {tab === "photo_guide" && <PhotoGuide />}
               {tab === "finances" && (
                 <div className="space-y-4">
                   <WealthGoalTracker goals={data.savingsGoals || []} onSaveGoal={handleSaveSavingsGoal} onDeleteGoal={handleDeleteSavingsGoal} />

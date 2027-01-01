@@ -8,7 +8,19 @@ interface HlubiaSceneProps {
   variant?: "room" | "balcony";
 }
 
-export default function SorenScene({ mood, variant = "room" }: HlubiaSceneProps) {
+const LOCAL_WALLPAPERS: Record<string, string> = {
+  "rain-window": "/wallpapers/hlubia_wall_rain_window.png",
+  "two-chairs": "/wallpapers/hlubia_wall_two_chairs.png",
+  "balcony-lights": "/wallpapers/hlubia_wall_balcony_lights.png",
+  "aurora-sky": "/wallpapers/hlubia_wall_aurora_sky.png",
+  "tea-for-two": "/wallpapers/hlubia_wall_tea_for_two.png",
+  "grain-arc": "/wallpapers/hlubia_wall_grain_arc.png",
+  "hlubia-room": "/hlubia-room.png",
+  "hlubia-balcony": "/hlubia-balcony.png",
+  vintage: "/bg.jpg",
+};
+
+export default function SorenScene({ mood, themeId, variant = "room" }: HlubiaSceneProps) {
   const roomRef = useRef<HTMLImageElement>(null);
   const balconyRef = useRef<HTMLImageElement>(null);
 
@@ -55,6 +67,9 @@ export default function SorenScene({ mood, variant = "room" }: HlubiaSceneProps)
   }, []);
 
   const isBalcony = variant === "balcony";
+  const selectedLocal = themeId ? LOCAL_WALLPAPERS[themeId] : undefined;
+  const roomSrc = selectedLocal || "/hlubia-room.png";
+  const balconySrc = selectedLocal || "/hlubia-balcony.png";
 
   return (
     <div className="soren-scene" aria-hidden="true">
@@ -65,7 +80,7 @@ export default function SorenScene({ mood, variant = "room" }: HlubiaSceneProps)
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         ref={roomRef}
-        src="/hlubia-room.png"
+        src={roomSrc}
         alt=""
         decoding="async"
         className={`soren-photo ${isBalcony ? "opacity-0" : "opacity-[0.82]"}`}
@@ -73,7 +88,7 @@ export default function SorenScene({ mood, variant = "room" }: HlubiaSceneProps)
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         ref={balconyRef}
-        src="/hlubia-balcony.png"
+        src={balconySrc}
         alt=""
         decoding="async"
         className={`soren-photo ${isBalcony ? "opacity-[0.78]" : "opacity-0"}`}
